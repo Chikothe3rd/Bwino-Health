@@ -6,40 +6,48 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  /* Colors */
-  --bg-primary: #0a0f1a;
-  --bg-secondary: #111827;
-  --bg-card: rgba(17, 24, 39, 0.7);
-  --bg-card-hover: rgba(17, 24, 39, 0.9);
-  --bg-glass: rgba(255, 255, 255, 0.04);
-  --bg-glass-hover: rgba(255, 255, 255, 0.08);
-  --bg-sidebar: #0d1321;
-  --bg-input: rgba(255, 255, 255, 0.06);
-  --bg-input-focus: rgba(255, 255, 255, 0.1);
+  /* Brand HSL Colors (Copied from frontend) */
+  --green-50:  hsl(145, 80%, 96%);
+  --green-100: hsl(145, 75%, 90%);
+  --green-400: hsl(148, 68%, 48%);
+  --green-500: hsl(148, 72%, 42%);
+  --green-600: hsl(148, 76%, 34%);
+  --green-700: hsl(148, 78%, 26%);
 
-  --accent: #16a34a;
-  --accent-light: #22c55e;
-  --accent-dark: #15803d;
-  --accent-glow: rgba(22, 163, 74, 0.3);
-  --accent-subtle: rgba(22, 163, 74, 0.12);
+  /* Neutrals (Light Mode default) */
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #ffffff;
+  --bg-glass: rgba(0, 0, 0, 0.02);
+  --bg-glass-hover: rgba(0, 0, 0, 0.04);
+  --bg-sidebar: #ffffff;
+  --bg-input: #ffffff;
+  --bg-input-focus: #ffffff;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-accent: #4ade80;
+  --accent: var(--green-500);
+  --accent-light: var(--green-400);
+  --accent-dark: var(--green-600);
+  --accent-glow: rgba(22, 163, 74, 0.15);
+  --accent-subtle: var(--green-50);
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.15);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --text-accent: var(--green-600);
+
+  --border: rgba(0, 0, 0, 0.08);
+  --border-hover: rgba(0, 0, 0, 0.15);
   --border-accent: rgba(22, 163, 74, 0.4);
 
   --danger: #ef4444;
-  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-bg: #fee2e2;
   --warning: #f59e0b;
-  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-bg: #fef3c7;
   --info: #3b82f6;
-  --info-bg: rgba(59, 130, 246, 0.12);
+  --info-bg: #dbeafe;
   --success: #22c55e;
-  --success-bg: rgba(34, 197, 94, 0.12);
+  --success-bg: #dcfce7;
 
   /* Spacing */
   --sidebar-width: 260px;
@@ -47,10 +55,10 @@
   --header-height: 64px;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 20px var(--accent-glow);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+  --shadow-glow: 0 0 15px var(--accent-glow);
 
   /* Radii */
   --radius-sm: 6px;
@@ -62,6 +70,45 @@
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
   --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Adaptive Dark Mode (Clinical Midnight) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: #000000;
+    --bg-secondary: #0a0a0a;
+    --bg-card: rgba(10, 10, 10, 0.7);
+    --bg-card-hover: rgba(10, 10, 10, 0.9);
+    --bg-glass: rgba(255, 255, 255, 0.03);
+    --bg-glass-hover: rgba(255, 255, 255, 0.06);
+    --bg-sidebar: #050505;
+    --bg-input: rgba(255, 255, 255, 0.05);
+    --bg-input-focus: rgba(255, 255, 255, 0.08);
+
+    --accent: #16a34a;
+    --accent-light: #22c55e;
+    --accent-dark: #15803d;
+    --accent-glow: rgba(22, 163, 74, 0.3);
+    --accent-subtle: rgba(22, 163, 74, 0.12);
+
+    --text-primary: hsl(0, 0%, 95%);
+    --text-secondary: hsl(0, 0%, 60%);
+    --text-muted: hsl(0, 0%, 40%);
+    --text-accent: #4ade80;
+
+    --border: hsl(0, 0%, 10%);
+    --border-hover: hsl(0, 0%, 18%);
+    --border-accent: rgba(22, 163, 74, 0.4);
+
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --warning-bg: rgba(245, 158, 11, 0.12);
+    --info-bg: rgba(59, 130, 246, 0.12);
+    --success-bg: rgba(34, 197, 94, 0.12);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
 }
 
 /* ─── Reset ───────────────────────────────────────────────── */

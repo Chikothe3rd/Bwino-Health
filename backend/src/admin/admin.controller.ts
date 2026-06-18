@@ -56,6 +56,11 @@ export class AdminController {
     return this.adminService.updateUserStatus(id, dto.status, req.user.id);
   }
 
+  @Patch('users/:id/verify')
+  toggleUserVerification(@Param('id') id: string, @Body('isVerified') isVerified: boolean, @Request() req) {
+    return this.adminService.toggleUserVerification(id, isVerified, req.user.id);
+  }
+
   @Delete('users/:id')
   @HttpCode(HttpStatus.OK)
   deleteUser(@Param('id') id: string, @Request() req) {
@@ -113,6 +118,11 @@ export class AdminController {
   @Get('analytics')
   getAnalytics() {
     return this.adminService.getAnalytics();
+  }
+
+  @Get('backup')
+  getDatabaseBackup(@Request() req) {
+    return this.adminService.getDatabaseBackup(req.user.id);
   }
 
   // ─── System Health ──────────────────────────────────────────

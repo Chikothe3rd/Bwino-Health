@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Shield, Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Logo } from '../components/Logo';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function Login() {
@@ -39,19 +40,20 @@ export default function Login() {
         <div className="login-logo">
           <div
             style={{
-              width: 56, height: 56,
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
+              width: 64, height: 64,
+              background: 'var(--bg-primary)',
+              border: '1px solid var(--border)',
               borderRadius: 'var(--radius-lg)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: 'var(--shadow-glow)',
+              boxShadow: 'var(--shadow-md)',
             }}
           >
-            <Shield size={28} color="white" />
+            <Logo size={40} />
           </div>
         </div>
 
-        <h1>Admin Portal</h1>
-        <p>Sign in to Bwino Health administration</p>
+        <h1>Bwino<span style={{ color: 'var(--accent)' }}>Health</span></h1>
+        <p style={{ marginTop: 4, marginBottom: 24, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Sign in to Bwino Health Admin Portal</p>
 
         {error && <div className="login-error">{error}</div>}
 

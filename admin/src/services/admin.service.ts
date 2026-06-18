@@ -13,6 +13,7 @@ export class AdminApiService extends ApiService {
   static createUser(data: any) { return this.post<any>('/admin/users', data); }
   static updateUserRole(id: string, role: string) { return this.patch<any>(`/admin/users/${id}/role`, { role }); }
   static updateUserStatus(id: string, status: string) { return this.patch<any>(`/admin/users/${id}/status`, { status }); }
+  static verifyUser(id: string, isVerified: boolean) { return this.patch<any>(`/admin/users/${id}/verify`, { isVerified }); }
   static deleteUser(id: string) { return this.delete<any>(`/admin/users/${id}`); }
 
   // Audit Logs
@@ -45,4 +46,5 @@ export class AdminApiService extends ApiService {
 
   // System Health
   static getSystemHealth() { return this.get<any>('/admin/system-health'); }
+  static getDatabaseBackup() { return this.get<any>('/admin/backup'); }
 }

@@ -212,6 +212,35 @@ export class AdminService {
     return updated;
   }
 
+  async toggleUserVerification(id: string, isVerified: boolean, adminId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      include: { doctorProfile: true, pharmacyProfile: true },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.role === 'DOCTOR' && user.doctorProfile) {
+      const updated = await this.prisma.doctorProfile.update({
+        where: { userId: id },
+        data: { isVerified },
+      });
+      await this.audit.log(adminId, isVerified ? 'DOCTOR_VERIFIED' : 'DOCTOR_UNVERIFIED', 'DoctorProfile', updated.id, { email: user.email });
+      return { message: `Doctor ${isVerified ? 'verified' : 'unverified'} successfully.` };
+    }
+
+    if (user.role === 'PHARMACY' && user.pharmacyProfile) {
+      const updated = await this.prisma.pharmacyProfile.update({
+        where: { userId: id },
+        data: { isVerified },
+      });
+      await this.audit.log(adminId, isVerified ? 'PHARMACY_VERIFIED' : 'PHARMACY_UNVERIFIED', 'PharmacyProfile', updated.id, { email: user.email });
+      return { message: `Pharmacy ${isVerified ? 'verified' : 'unverified'} successfully.` };
+    }
+
+    throw new ConflictException('User does not have a doctor or pharmacy profile to verify.');
+  }
+
   async deleteUser(id: string, adminId: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
@@ -387,6 +416,40 @@ export class AdminService {
     const lowStock = await this.prisma.medicine.count({ where: { stock: { lte: 10 } } });
 
     return { totalPharmacies, verifiedPharmacies, totalMedicines, lowStockCount: lowStock };
+  }
+
+  async getDatabaseBackup(adminId: string) {
+    const [users, systemSettings, auditLogs, healthContent, aiLogs] = await Promise.all([
+      this.prisma.user.findMany({
+        select: {
+          id: true,
+          email: true,
+          phoneNumber: true,
+          role: true,
+          status: true,
+          language: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.systemSetting.findMany(),
+      this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 }),
+      this.prisma.healthContent.findMany(),
+      this.prisma.aILog.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 }),
+    ]);
+
+    await this.audit.log(adminId, 'DATABASE_BACKUP_EXPORT', 'SystemSetting', 'bulk', { count: users.length });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      exportedBy: adminId,
+      tables: {
+        users,
+        systemSettings,
+        auditLogs,
+        healthContent,
+        aiLogs,
+      },
+    };
   }
 
   // ─── System Health ──────────────────────────────────────────

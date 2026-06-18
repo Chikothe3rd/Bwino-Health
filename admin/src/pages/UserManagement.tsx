@@ -145,7 +145,12 @@ export default function UserManagement() {
                           {getUserName(u).charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div style={{ fontWeight: 500 }}>{getUserName(u)}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontWeight: 500 }}>{getUserName(u)}</span>
+                            {(u.doctorProfile?.isVerified || u.pharmacyProfile?.isVerified) && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', background: 'var(--success)', color: 'white', fontSize: 9, fontWeight: 700 }} title="Verified profile">✓</span>
+                            )}
+                          </div>
                           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
                         </div>
                       </div>
@@ -223,6 +228,40 @@ export default function UserManagement() {
                 <div className="setting-info"><h4>Status</h4></div>
                 {statusBadge(selectedUser.status)}
               </div>
+              {(selectedUser.role === 'DOCTOR' || selectedUser.role === 'PHARMACY') && (
+                <div className="setting-row">
+                  <div className="setting-info">
+                    <h4>Verification</h4>
+                    <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Profile Verified' : 'Profile Unverified'}
+                    </p>
+                  </div>
+                  <button
+                    className={`btn ${(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'btn-outline' : 'btn-primary'} btn-sm`}
+                    onClick={async () => {
+                      const isCurrentlyVerified = !!(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified);
+                      try {
+                        await AdminApiService.verifyUser(selectedUser.id, !isCurrentlyVerified);
+                        showToast(isCurrentlyVerified ? 'Verification revoked' : 'User verified successfully');
+                        
+                        const updatedUser = { ...selectedUser };
+                        if (updatedUser.doctorProfile) {
+                          updatedUser.doctorProfile = { ...updatedUser.doctorProfile, isVerified: !isCurrentlyVerified };
+                        }
+                        if (updatedUser.pharmacyProfile) {
+                          updatedUser.pharmacyProfile = { ...updatedUser.pharmacyProfile, isVerified: !isCurrentlyVerified };
+                        }
+                        setSelectedUser(updatedUser);
+                        loadUsers();
+                      } catch (err: any) {
+                        showToast(err.message, 'error');
+                      }
+                    }}
+                  >
+                    {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Revoke' : 'Verify'}
+                  </button>
+                </div>
+              )}
               <div className="setting-row">
                 <div className="setting-info"><h4>Phone</h4></div>
                 <span style={{ fontSize: 13 }}>{selectedUser.phoneNumber || 'N/A'}</span>

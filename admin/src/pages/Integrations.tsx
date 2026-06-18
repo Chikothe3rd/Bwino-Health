@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AdminApiService } from '../services/admin.service';
-import { Brain, Mail, CreditCard, Activity, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
+import { Brain, Mail, CreditCard, Activity, CheckCircle, XCircle, RefreshCw, Download } from 'lucide-react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 interface ServiceCard {
   name: string;
@@ -20,24 +21,61 @@ export default function Integrations() {
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [latencyHistory, setLatencyHistory] = useState<{ time: string; latency: number }[]>([]);
 
-  const loadHealth = async () => {
+  const loadHealth = async (isPoll = false) => {
     try {
       const data = await AdminApiService.getSystemHealth();
       setHealth(data);
+
+      const newPoint = {
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        latency: data.database.latencyMs,
+      };
+      setLatencyHistory(prev => {
+        const next = [...prev, newPoint];
+        if (next.length > 10) next.shift();
+        return next;
+      });
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!isPoll) setLoading(false);
       setRefreshing(false);
     }
   };
 
-  useEffect(() => { loadHealth(); }, []);
+  useEffect(() => {
+    loadHealth();
+    const interval = setInterval(() => {
+      loadHealth(true);
+    }, 8000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleRefresh = () => {
     setRefreshing(true);
     loadHealth();
+  };
+
+  const handleExportBackup = async () => {
+    setExporting(true);
+    try {
+      const backup = await AdminApiService.getDatabaseBackup();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bwino-db-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Export backup failed:', err);
+      alert('Failed to export database backup.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) return <div className="loading-spinner"><div className="spinner" /></div>;
@@ -49,10 +87,16 @@ export default function Integrations() {
           <h1>Integrations & Services</h1>
           <p>Monitor third-party service connectivity and health</p>
         </div>
-        <button className="btn btn-outline" onClick={handleRefresh} disabled={refreshing}>
-          <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
-          {refreshing ? 'Refreshing...' : 'Refresh Status'}
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="btn btn-primary" onClick={handleExportBackup} disabled={exporting}>
+            <Download size={16} />
+            {exporting ? 'Exporting...' : 'Export DB Backup'}
+          </button>
+          <button className="btn btn-outline" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
+            {refreshing ? 'Refreshing...' : 'Refresh Status'}
+          </button>
+        </div>
       </div>
 
       {/* Service Cards */}
@@ -94,42 +138,65 @@ export default function Integrations() {
           <Activity size={18} /> System Infrastructure
         </h3>
 
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>PostgreSQL Database</h4>
-              <p>Primary data store — Latency: {health?.database?.latencyMs || 0}ms</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: 24 }}>
+          {/* Infrastructure Metrics List */}
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div className="setting-row" style={{ margin: 0 }}>
+              <div className="setting-info">
+                <h4>PostgreSQL Database</h4>
+                <p>Primary data store — Latency: {health?.database?.latencyMs || 0}ms</p>
+              </div>
+              <span className={`badge ${health?.database?.status === 'healthy' ? 'badge-green' : 'badge-red'}`}>
+                {health?.database?.status === 'healthy' ? <CheckCircle size={12} /> : <XCircle size={12} />}
+                {health?.database?.status || 'unknown'}
+              </span>
             </div>
-            <span className={`badge ${health?.database?.status === 'healthy' ? 'badge-green' : 'badge-red'}`}>
-              {health?.database?.status === 'healthy' ? <CheckCircle size={12} /> : <XCircle size={12} />}
-              {health?.database?.status || 'unknown'}
-            </span>
+
+            <div className="setting-row" style={{ margin: 0 }}>
+              <div className="setting-info">
+                <h4>NestJS Backend</h4>
+                <p>API Server — Uptime: {health?.uptime ? formatUptime(health.uptime) : 'N/A'}</p>
+              </div>
+              <span className="badge badge-green"><CheckCircle size={12} /> Running</span>
+            </div>
+
+            <div className="setting-row" style={{ margin: 0 }}>
+              <div className="setting-info">
+                <h4>WebSocket Gateway</h4>
+                <p>Real-time notifications and consultations</p>
+              </div>
+              <span className="badge badge-green"><CheckCircle size={12} /> Active</span>
+            </div>
+
+            <div className="setting-row" style={{ margin: 0 }}>
+              <div className="setting-info">
+                <h4>Memory Usage</h4>
+                <p>Heap: {health?.memory?.heapUsedMB || 0}MB / {health?.memory?.heapTotalMB || 0}MB</p>
+              </div>
+              <span className={`badge ${(health?.memory?.heapUsedMB || 0) < (health?.memory?.heapTotalMB || 1) * 0.8 ? 'badge-green' : 'badge-orange'}`}>
+                {health?.memory ? Math.round((health.memory.heapUsedMB / health.memory.heapTotalMB) * 100) : 0}%
+              </span>
+            </div>
           </div>
 
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>NestJS Backend</h4>
-              <p>API Server — Uptime: {health?.uptime ? formatUptime(health.uptime) : 'N/A'}</p>
-            </div>
-            <span className="badge badge-green"><CheckCircle size={12} /> Running</span>
-          </div>
-
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>WebSocket Gateway</h4>
-              <p>Real-time notifications and consultations</p>
-            </div>
-            <span className="badge badge-green"><CheckCircle size={12} /> Active</span>
-          </div>
-
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>Memory Usage</h4>
-              <p>Heap: {health?.memory?.heapUsedMB || 0}MB / {health?.memory?.heapTotalMB || 0}MB</p>
-            </div>
-            <span className={`badge ${(health?.memory?.heapUsedMB || 0) < (health?.memory?.heapTotalMB || 1) * 0.8 ? 'badge-green' : 'badge-orange'}`}>
-              {health?.memory ? Math.round((health.memory.heapUsedMB / health.memory.heapTotalMB) * 100) : 0}%
-            </span>
+          {/* Interactive Latency Line Chart */}
+          <div className="chart-container" style={{ margin: 0, padding: 18, background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', minHeight: 220 }}>
+            <h4 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 12 }}>Database Latency History (ms)</h4>
+            {latencyHistory.length > 0 ? (
+              <ResponsiveContainer width="100%" height={150}>
+                <LineChart data={latencyHistory}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="time" stroke="#64748b" fontSize={9} tickLine={false} />
+                  <YAxis stroke="#64748b" fontSize={9} tickLine={false} />
+                  <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, fontSize: 10 }} />
+                  <Line type="monotone" dataKey="latency" stroke="var(--accent)" strokeWidth={2.5} activeDot={{ r: 5 }} dot={{ r: 2 }} name="Latency (ms)" />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="empty-state" style={{ padding: '20px 0', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <p style={{ fontSize: 12 }}>Waiting for database queries...</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

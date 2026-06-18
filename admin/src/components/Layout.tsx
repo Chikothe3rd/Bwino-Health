@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Logo } from './Logo';
 import {
   LayoutDashboard, Users, ScrollText, Settings, FileText,
   BarChart3, Plug, LogOut, Menu, X, Shield,
@@ -39,11 +40,9 @@ export default function Layout() {
       {/* Sidebar */}
       <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="sidebar-brand-icon">
-            <Shield size={20} />
-          </div>
+          <Logo size={32} />
           <div className="sidebar-brand-text">
-            <h2>Bwino Health</h2>
+            <h2>Bwino<span style={{ color: 'var(--accent)' }}>Health</span></h2>
             <span>Admin Portal</span>
           </div>
         </div>
