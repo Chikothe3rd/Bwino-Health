@@ -1,0 +1,457 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+  PHARMACY
+}
+
+enum Language {
+  ENGLISH
+  LOZI
+  BEMBA
+  TONGA
+}
+
+
+enum PrescriptionStatus {
+  PENDING
+  DISPENSED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  ACCEPTED
+  REJECTED
+  READY
+  CANCELLED
+  DELIVERED
+}
+
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AgeGroup {
+  BABY
+  ADULT
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("GENERAL") // TRANSACTION, ORDER, CONSULTATION
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PassportScan {
+  id        String   @id @default(uuid())
+  userId    String
+  viewerId  String?  // ID of the doctor who scanned
+  viewerName String? // Name of the doctor/entity
+  scannedAt DateTime @default(now())
+  location  String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model User {
+  id                   String          @id @default(uuid())
+  email                String          @unique
+  phoneNumber          String?         @unique
+  password             String
+  role                 Role            @default(PATIENT)
+  language             Language        @default(ENGLISH)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  resetToken           String?
+  resetTokenExpiry     DateTime?
+  resetPasswordExpires DateTime?
+  resetPasswordToken   String?
+  resetPin             String?
+  resetPinExpiry       DateTime?
+  doctorProfile        DoctorProfile?
+  patientProfile       PatientProfile?
+  pharmacyProfile      PharmacyProfile?
+  notifications        Notification[]
+  journeys             UserJourney[]
+  passportScans        PassportScan[]
+}
+
+model PatientProfile {
+  id                  String              @id @default(uuid())
+  userId              String              @unique
+  firstName           String
+  lastName            String
+  gender              Gender?
+  ageGroup            AgeGroup?
+  location            String?
+  profilePicture      String?
+  preferredPharmacyId String?
+  consultations       Consultation[]
+  metrics             HealthMetric[]
+  assignments         PatientAssignment[]
+  orders              Order[]
+  healthRecords       HealthRecord[]
+  medicineAlerts      MedicineAlert[]
+  refillReminders     RefillReminder[]
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PharmacyProfile {
+  id                 String          @id @default(uuid())
+  userId             String          @unique
+  name               String
+  address            String?
+  phoneNumber        String?
+  operatingHours     String?
+  serviceRadiusKm    Int             @default(8)
+  deliveryAvailable  Boolean         @default(true)
+  acceptsMobileMoney Boolean         @default(true)
+  mobileMoneyNumber  String?
+  latitude           Float?
+  longitude          Float?
+  licenseUrl         String?
+  isVerified         Boolean         @default(false)
+  rating             Float           @default(4.5)
+  reviewCount        Int             @default(0)
+  defaultReorderLevel Int             @default(10)
+  lastSyncAt         DateTime?
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicines          Medicine[]
+  orders             Order[]
+  prescriptions      Prescription[]
+  healthRecords      HealthRecord[]
+  reviews            PharmacyReview[]
+}
+
+model PharmacyReview {
+  id            String          @id @default(uuid())
+  pharmacyId    String
+  patientId     String
+  rating        Int
+  comment       String?
+  createdAt     DateTime        @default(now())
+  pharmacy      PharmacyProfile @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+}
+
+model Medicine {
+  id           String          @id @default(uuid())
+  pharmacyId   String
+  name         String
+  description  String?
+  price        Float
+  stock        Int             @default(0)
+  category     String?
+  imageUrl     String?
+  expiresAt    DateTime?
+  reorderLevel Int             @default(10)
+  batchNumber  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  pharmacy     PharmacyProfile @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  orderItems   OrderItem[]
+
+  @@index([pharmacyId])
+}
+
+model Order {
+  id               String         @id @default(uuid())
+  patientId        String
+  pharmacyId       String
+  status           OrderStatus    @default(PENDING)
+  estimatedMinutes Int?
+  pharmacyNote     String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  patient          PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  pharmacy         PharmacyProfile @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  items            OrderItem[]
+
+  @@index([patientId])
+  @@index([pharmacyId])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  medicineId  String
+  quantity    Int
+  priceAtTime Float
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  medicine    Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+}
+
+model DoctorProfile {
+  id                 String              @id @default(uuid())
+  userId             String              @unique
+  firstName          String
+  lastName           String
+  gender             Gender?
+  age                Int?
+  specialization     String
+  credentials        String
+  university         String?
+  isVerified         Boolean             @default(false)
+  rating             Float               @default(0.0)
+  reviewCount        Int                 @default(0)
+  profilePicture     String?
+  consultationHours  String?
+  consultationFee    Float               @default(0)
+  location           String?
+  nrc                String?
+  whatsappNumber     String?
+  experience         String?
+  consultations      Consultation[]
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments        PatientAssignment[]
+  reviews            Review[]
+  availabilitySlots  AvailabilitySlot[]
+  healthRecords      HealthRecord[]
+}
+
+model PatientAssignment {
+  id        String           @id @default(uuid())
+  patientId String
+  doctorId  String
+  status    String           @default("ACTIVE")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  notes     MonitoringNote[]
+  doctor    DoctorProfile    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient   PatientProfile   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@index([doctorId])
+}
+
+model MonitoringNote {
+  id           String            @id @default(uuid())
+  assignmentId String
+  content      String
+  createdAt    DateTime          @default(now())
+  assignment   PatientAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+model HealthMetric {
+  id         String         @id @default(uuid())
+  patientId  String
+  type       String
+  value      String
+  measuredAt DateTime       @default(now())
+  patient    PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+}
+
+
+model Consultation {
+  id                 String            @id @default(uuid())
+  patientId          String
+  doctorId           String
+  status             String
+  patientNotes       String?
+  videoRoomId        String?           @unique
+  scheduledFor       DateTime
+  createdAt          DateTime          @default(now())
+  doctor             DoctorProfile     @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient            PatientProfile    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  medicalNotes       MedicalNote?
+  messages           Message[]
+  prescription       Prescription?
+  availabilitySlotId String?           @unique
+  availabilitySlot   AvailabilitySlot? @relation(fields: [availabilitySlotId], references: [id])
+  review             Review?
+
+  @@index([patientId])
+  @@index([doctorId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  consultationId String
+  senderId       String
+  content        String
+  timestamp      DateTime     @default(now())
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@index([consultationId])
+}
+
+model MedicalNote {
+  id             String       @id @default(uuid())
+  consultationId String       @unique
+  content        String
+  updatedAt      DateTime     @updatedAt
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id             String        @id @default(uuid())
+  doctorId       String
+  patientId      String
+  consultationId String?       @unique
+  rating         Int
+  comment        String?
+  createdAt      DateTime      @default(now())
+  doctorProfile  DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  consultation   Consultation? @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+}
+
+model HealthJourney {
+  id          String             @id @default(uuid())
+  name        String
+  description String?
+  category    String             // MATERNAL, NUTRITION, CHILD_HEALTH
+  createdAt   DateTime           @default(now())
+  milestones  JourneyMilestone[]
+  users       UserJourney[]
+}
+
+model JourneyMilestone {
+  id                String        @id @default(uuid())
+  journeyId         String
+  title             String
+  content           String
+  weekOffset        Int           // Weeks from start of journey
+  recommendedAction String?
+  journey           HealthJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+}
+
+model UserJourney {
+  id               String        @id @default(uuid())
+  userId           String
+  journeyId        String
+  startDate        DateTime      @default(now())
+  currentMilestone Int           @default(0)
+  status           String        @default("ACTIVE")
+  lastNotifiedAt   DateTime?
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journey          HealthJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+}
+
+model HealthContent {
+  id        String  @id @default(uuid())
+  title     String
+  content   String
+  embedding Float[]
+}
+
+model Prescription {
+  id             String             @id @default(uuid())
+  consultationId String?            @unique // Optional — allows standalone prescriptions from monitoring context
+  patientId      String?            // Direct patient link for standalone prescriptions
+  medications    Json
+  instructions   String?
+  status         PrescriptionStatus @default(PENDING)
+  pharmacyId     String?
+  isStandalone   Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  consultation   Consultation?      @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  pharmacy       PharmacyProfile?   @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+}
+
+model AvailabilitySlot {
+  id             String        @id @default(uuid())
+  doctorId       String
+  startTime      DateTime
+  endTime        DateTime
+  isBooked       Boolean       @default(false)
+  consultationId String?       @unique
+  doctor         DoctorProfile @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  consultation   Consultation?
+}
+
+model HealthRecord {
+  id           String         @id @default(uuid())
+  patientId    String
+  doctorId     String?
+  pharmacyId   String?
+  title        String
+  category     String         @default("GENERAL") // LAB_RESULT, XRAY, PRESCRIPTION_HISTORY
+  fileUrl      String?
+  content      String?        @db.Text
+  isEncrypted  Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  patient      PatientProfile   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor       DoctorProfile?   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  pharmacy     PharmacyProfile? @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+}
+
+model AILog {
+  id        String   @id @default(uuid())
+  userId    String?
+  query     String
+  response  String
+  sources   Json?    // List of content IDs/titles used
+  latency   Float?   // in milliseconds
+  isEmergency Boolean @default(false)
+  language  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model MedicineAlert {
+  id           String         @id @default(uuid())
+  patientId    String
+  medicineName String
+  pharmacyId   String?
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  notifiedAt   DateTime?
+  patient      PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+}
+
+model RefillReminder {
+  id             String         @id @default(uuid())
+  patientId      String
+  medicineName   String
+  intervalDays   Int
+  lastRefillDate DateTime
+  nextRefillDate DateTime
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  patient        PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@index([nextRefillDate])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String
+  action     String   // STOCK_UPDATE, ORDER_STATUS_CHANGE, PRESCRIPTION_ISSUED, PROFILE_VIEWED, etc.
+  entityType String   // Medicine, Order, Prescription, PatientProfile
+  entityId   String
+  details    Json?    // before/after diff
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

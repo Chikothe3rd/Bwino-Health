@@ -1,0 +1,28 @@
+{
+  "common": {
+    "welcome": "Welcome to Bwino Health",
+    "tagline": "Your health, our priority. Free AI care and expert consultations.",
+    "getStarted": "Get Started",
+    "language": "Language",
+    "freeChat": "Free AI Health Chat",
+    "findDoctor": "Find a Doctor",
+    "emergency": "Emergency? Seek urgent medical care immediately.",
+    "disclaimer": "Disclaimer: I am an AI, not a doctor. I cannot provide diagnoses.",
+    "subscriptionFee": "K5 monthly subscription"
+  },
+  "nav": {
+    "home": "Home",
+    "chat": "AI Chat",
+    "consultations": "Consultations",
+    "profile": "Profile"
+  },
+  "chat": {
+    "placeholder": "Ask a health question...",
+    "voiceMode": "Voice Mode",
+    "textMode": "Text Mode",
+    "speaking": "Speaking...",
+    "listening": "Listening...",
+    "errorConnect": "⚠️ Cannot connect to the server. Please ensure the backend is running.",
+    "selectLang": "Select Language"
+  }
+}

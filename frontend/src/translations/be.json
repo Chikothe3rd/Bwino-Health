@@ -1,0 +1,29 @@
+{
+  "common": {
+    "welcome": "Mwaiseni ku Bwino Health",
+    "tagline": "Ubumi bwenu kantu kabuuma. AI ya mahala ne fipitila fya ba adokota.",
+    "getStarted": "Tampeni",
+    "language": "Ululimi",
+    "freeChat": "Ilandishi lya AI Ilya Mahala",
+    "findDoctor": "Fwayeni Adokota",
+    "emergency": "Bushe niba macitacita? Fwayeni badokota mu kuncimanya.",
+    "disclaimer": "Icishibisho: Ne AI, nshili dokota wa kine kine.",
+    "consultationFee": "K5 pali imiku imo iya kulanshanya",
+    "subscriptionFee": "K5 pa mwenshi"
+  },
+  "nav": {
+    "home": "Pa Ng'anda",
+    "chat": "AI Ilandishi",
+    "consultations": "Ilandishi",
+    "profile": "Ifipitila"
+  },
+  "chat": {
+    "placeholder": "Ipusheni ubumi bwenu...",
+    "voiceMode": "Lundululani shiwi",
+    "textMode": "Lundululani kulemba",
+    "speaking": "Nalelanda...",
+    "listening": "Nalekutika...",
+    "errorConnect": "⚠️ Tatulefika kuli badokota. Mukwai mulinge buseke.",
+    "selectLang": "Saleni ululimi"
+  }
+}

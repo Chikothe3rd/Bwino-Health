@@ -1,0 +1,29 @@
+{
+  "common": {
+    "welcome": "Mu amuholi kwa Bwino Health",
+    "tagline": "Bupilo bwamina ki bwa butokwa. AI ya mahala ni lingambolo ni baalafi.",
+    "getStarted": "Kala",
+    "language": "Puwo",
+    "freeChat": "Puisano ya AI ya Mahala",
+    "findDoctor": "Batula Mualafi",
+    "emergency": "Taba ya ka potlako? Batula mualafi hona cwale.",
+    "disclaimer": "Litemuso: Na ni AI, ha niyo mualafi wa luli.",
+    "consultationFee": "K5 kwa puisano ni mualafi",
+    "subscriptionFee": "K5 mwendi ka kweli"
+  },
+  "nav": {
+    "home": "Hae",
+    "chat": "Puisano ya AI",
+    "consultations": "Lingambolo",
+    "profile": "Profili"
+  },
+  "chat": {
+    "placeholder": "Buzani taba ya bupilo...",
+    "voiceMode": "Puisano ya linzwi",
+    "textMode": "Puisano ya kutaipa",
+    "speaking": "Na ambola...",
+    "listening": "Na teeleza...",
+    "errorConnect": "⚠️ Ha lu kone ku fita kwa baalafi. Mu kupa kuli muione haiba mualafi u li teñi.",
+    "selectLang": "Keteni puwo"
+  }
+}

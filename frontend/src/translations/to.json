@@ -1,0 +1,29 @@
+{
+  "common": {
+    "welcome": "Amutambule ku Bwino Health",
+    "tagline": "Buumi bwanu ncintu ciyandika. AI ya mahala alimwi amibali yabamadokotela.",
+    "getStarted": "Talika",
+    "language": "Mwaambo",
+    "freeChat": "Mubali wa AI wa Mahala",
+    "findDoctor": "Yanda Dokotela",
+    "emergency": "Mapenzi mapati? Yanda dokotela lino-lino.",
+    "disclaimer": "Cenjezyo: Ndime AI, ndisyi dokotela wini.",
+    "consultationFee": "K5 amubali umwi",
+    "subscriptionFee": "K5 mweezi amweezi"
+  },
+  "nav": {
+    "home": "An'anda",
+    "chat": "AI Mubali",
+    "consultations": "Mibali",
+    "profile": "Muzeezo"
+  },
+  "chat": {
+    "placeholder": "Buzya buumi bwanu...",
+    "voiceMode": "Ilandunusi lya jwi",
+    "textMode": "Ilandunusi lya kutaipa",
+    "speaking": "Ndileendaanda...",
+    "listening": "Ndileeteeleza...",
+    "errorConnect": "⚠️ Tatukonzwi kufika kuli badokotela. Amweezye aluse.",
+    "selectLang": "Saleni mwaambo"
+  }
+}
