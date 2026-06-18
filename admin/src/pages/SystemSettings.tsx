@@ -28,11 +28,7 @@ export default function SystemSettings() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    console.log("SystemSettings mounted");
-    loadSettings();
-    return () => console.log("SystemSettings unmounted");
-  }, []);
+  useEffect(() => { loadSettings(); }, []);
 
   const loadSettings = async () => {
     try {
@@ -45,10 +41,7 @@ export default function SystemSettings() {
     }
   };
 
-  console.log("Render SystemSettings, modified:", modified);
-
   const handleChange = (key: string, value: string) => {
-    console.log("handleChange called for:", key, "value:", value);
     setModified(prev => ({ ...prev, [key]: value }));
     setSaved(false);
   };

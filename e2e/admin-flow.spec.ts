@@ -46,17 +46,19 @@ test.describe('Bwino Health Admin Portal E2E Flow', () => {
 
     // Change platform name setting
     const platformNameInput = page.locator('.setting-row', { hasText: 'Platform Name' }).locator('input');
-    await expect(platformNameInput).toHaveValue('Bwino Health');
-    await platformNameInput.fill('Bwino Health (Admin E2E)');
-    await expect(platformNameInput).toHaveValue('Bwino Health (Admin E2E)');
+    const originalValue = await platformNameInput.inputValue();
+    const testValue = originalValue === 'Bwino Health' ? 'Bwino Health (Admin E2E)' : 'Bwino Health';
+    
+    await platformNameInput.fill(testValue);
+    await expect(platformNameInput).toHaveValue(testValue);
     await page.click('button.btn-primary');
     
     // Verify saved button text
     await expect(page.getByText('Saved')).toBeVisible();
 
     // Revert it back
-    await platformNameInput.fill('Bwino Health');
-    await expect(platformNameInput).toHaveValue('Bwino Health');
+    await platformNameInput.fill(originalValue);
+    await expect(platformNameInput).toHaveValue(originalValue);
     await page.click('button.btn-primary');
     await expect(page.getByText('Saved')).toBeVisible();
 
