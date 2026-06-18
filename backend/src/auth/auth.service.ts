@@ -41,6 +41,14 @@ export class AuthService {
   }
 
   async login(user: any) {
+    // Block suspended/deactivated users
+    if (user.status === 'SUSPENDED') {
+      throw new UnauthorizedException('Your account has been suspended. Please contact an administrator.');
+    }
+    if (user.status === 'DEACTIVATED') {
+      throw new UnauthorizedException('Your account has been deactivated.');
+    }
+
     const payload = { sub: user.id, email: user.email, role: user.role };
     
     // Fetch the correct name based on role
@@ -51,6 +59,8 @@ export class AuthService {
       name = `${user.patientProfile.firstName} ${user.patientProfile.lastName}`;
     } else if (user.role === 'PHARMACY' && user.pharmacyProfile) {
       name = user.pharmacyProfile.name;
+    } else if (user.role === 'ADMIN') {
+      name = 'Administrator';
     }
 
     // Send welcome notification (async)

@@ -19,6 +19,7 @@ import { HealthVaultModule } from './health-vault/health-vault.module';
 import { HealthContentModule } from './health-content/health-content.module';
 import { HealthJourneyModule } from './health-journey/health-journey.module';
 import { AuditModule } from './audit/audit.module';
+import { AdminModule } from './admin/admin.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
@@ -46,6 +47,7 @@ import { APP_GUARD } from '@nestjs/core';
     HealthContentModule,
     HealthJourneyModule,
     AuditModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

@@ -79,6 +79,7 @@ model User {
   phoneNumber          String?         @unique
   password             String
   role                 Role            @default(PATIENT)
+  status               String          @default("ACTIVE") // ACTIVE, SUSPENDED, DEACTIVATED
   language             Language        @default(ENGLISH)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
@@ -454,4 +455,13 @@ model AuditLog {
   @@index([userId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  category  String   @default("GENERAL")
+  updatedAt DateTime @updatedAt
+  updatedBy String?
 }

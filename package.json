@@ -4,10 +4,12 @@
   "scripts": {
     "frontend:dev": "npm run dev --prefix frontend",
     "frontend:build": "npm run build --prefix frontend",
+    "admin:dev": "npm run dev --prefix admin",
+    "admin:build": "npm run build --prefix admin",
     "backend:dev": "npm run start:dev --prefix backend",
     "backend:build": "npm run build --prefix backend",
-    "dev": "concurrently \"npm run frontend:dev\" \"npm run backend:dev\"",
-    "install-all": "npm install --prefix frontend && npm install --prefix backend",
+    "dev": "concurrently \"npm run frontend:dev\" \"npm run backend:dev\" \"npm run admin:dev\"",
+    "install-all": "npm install --prefix frontend && npm install --prefix backend && npm install --prefix admin",
     "test:e2e": "npx playwright test",
     "test:e2e:ui": "npx playwright test --ui",
     "test:e2e:headed": "npx playwright test --headed"
