@@ -119,7 +119,7 @@ export default function Login() {
                 id="admin-email"
                 className="input"
                 type="email"
-                placeholder="admin@bwinohealth.com"
+                placeholder="Enter your email address"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
