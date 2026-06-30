@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Logo } from '../components/Logo';
 import { Mail, Lock, Eye, EyeOff, Heart, Activity, Pill, Brain, Stethoscope } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, Variants } from 'framer-motion';
 
 export default function Login() {
   const { login } = useAuth();
@@ -29,7 +29,7 @@ export default function Login() {
     }
   };
 
-  const containerVariants = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0, y: 30, scale: 0.96 },
     visible: {
       opacity: 1,
@@ -43,7 +43,7 @@ export default function Login() {
     }
   };
 
-  const itemVariants = {
+  const itemVariants: Variants = {
     hidden: { opacity: 0, y: 15 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } }
   };

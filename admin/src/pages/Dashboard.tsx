@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminApiService } from '../services/admin.service';
-import { 
+import {
   Users, Stethoscope, ShoppingCart, Brain, Activity, Database, Clock,
   ArrowUpRight, ArrowDownRight, Sparkles, UserPlus, Settings, ScrollText, BarChart3
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../context/AuthContext';
-import { motion } from 'framer-motion';
+import { motion, Variants } from 'framer-motion';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -56,7 +56,7 @@ export default function Dashboard() {
   const adminName = user?.name || 'Administrator';
 
   // Card containers hover animations
-  const cardVariants = {
+  const cardVariants: Variants = {
     hidden: { opacity: 0, y: 20 },
     visible: (i: number) => ({
       opacity: 1,
@@ -72,7 +72,7 @@ export default function Dashboard() {
   return (
     <div>
       {/* Premium Greeting Banner */}
-      <motion.div 
+      <motion.div
         className="greeting-banner"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -182,10 +182,10 @@ export default function Dashboard() {
                 <XAxis dataKey="month" stroke="var(--text-muted)" fontSize={12} />
                 <YAxis stroke="var(--text-muted)" fontSize={12} />
                 <Tooltip
-                  contentStyle={{ 
-                    background: 'var(--bg-secondary)', 
-                    border: '1px solid var(--border)', 
-                    borderRadius: 'var(--radius-md)', 
+                  contentStyle={{
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius-md)',
                     fontSize: 13,
                     boxShadow: 'var(--shadow-lg)'
                   }}
