@@ -143,7 +143,7 @@ export default function Integrations() {
       {/* System Infrastructure Detail Grid */}
       <div className="glass-card">
         <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Activity size={18} style={{ color: 'var(--accent)' }} /> Infrastructure Status
+          <Activity size={18} style={{ color: 'var(--accent)' }} /> System Infrastructure
         </h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: 24 }}>
@@ -151,7 +151,7 @@ export default function Integrations() {
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4>PostgreSQL Cluster Database</h4>
+                <h4>PostgreSQL Database</h4>
                 <p>Health check ping latency: {health?.database?.latencyMs || 0}ms</p>
               </div>
               <span className={`badge ${health?.database?.status === 'healthy' ? 'badge-green' : 'badge-red'}`}>
