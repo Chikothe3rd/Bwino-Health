@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Logo } from '../components/Logo';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Heart, Activity, Pill, Brain, Stethoscope } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function Login() {
@@ -29,36 +29,86 @@ export default function Login() {
     }
   };
 
+  const containerVariants = {
+    hidden: { opacity: 0, y: 30, scale: 0.96 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: {
+        duration: 0.6,
+        ease: [0.16, 1, 0.3, 1],
+        staggerChildren: 0.1
+      }
+    }
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 15 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } }
+  };
+
+  // Pre-calculated style coordinate offsets for float icons
+  const floatIcons = [
+    { Icon: Heart, top: '15%', left: '10%', delay: 0 },
+    { Icon: Activity, top: '25%', right: '15%', delay: 2 },
+    { Icon: Pill, bottom: '20%', left: '15%', delay: 1 },
+    { Icon: Brain, top: '70%', right: '12%', delay: 3 },
+    { Icon: Stethoscope, bottom: '75%', left: '40%', delay: 4 },
+  ];
+
   return (
     <div className="login-page">
-      <motion.div
-        className="login-card"
-        initial={{ opacity: 0, y: 30, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-      >
-        <div className="login-logo">
+      {/* ECG Background Line */}
+      <div className="login-ecg">
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
+          <path
+            className="login-ecg-path"
+            d="M0,50 L200,50 L210,40 L220,60 L230,50 L280,50 L300,10 L320,90 L340,50 L400,50 L410,45 L420,55 L430,50 L600,50 L610,40 L620,60 L630,50 L680,50 L700,10 L720,90 L740,50 L800,50 L810,45 L820,55 L830,50 L1000,50"
+          />
+        </svg>
+      </div>
+
+      {/* Floating Medical Icons */}
+      <div className="login-particles">
+        {floatIcons.map(({ Icon, top, left, right, bottom, delay }, i) => (
           <div
+            key={i}
+            className="login-particle"
             style={{
-              width: 64, height: 64,
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: 'var(--shadow-md)',
+              top, left, right, bottom,
+              animationDelay: `${delay}s`,
+              fontSize: '24px'
             }}
           >
-            <Logo size={40} />
+            <Icon size={32} strokeWidth={1.5} />
           </div>
-        </div>
+        ))}
+      </div>
 
-        <h1>Bwino<span style={{ color: 'var(--accent)' }}>Health</span></h1>
-        <p style={{ marginTop: 4, marginBottom: 24, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Sign in to Bwino Health Admin Portal</p>
+      <motion.div
+        className="login-card"
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div className="login-logo" variants={itemVariants}>
+          <div className="login-logo-box">
+            <Logo size={42} />
+          </div>
+        </motion.div>
 
-        {error && <div className="login-error">{error}</div>}
+        <motion.h1 variants={itemVariants} style={{ letterSpacing: '-0.5px' }}>
+          Bwino<span style={{ color: 'var(--accent)' }}>Health</span>
+        </motion.h1>
+        <motion.p variants={itemVariants} style={{ marginTop: 4, marginBottom: 24, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+          Sign in to Bwino Health Admin Portal
+        </motion.p>
+
+        {error && <motion.div className="login-error" variants={itemVariants}>{error}</motion.div>}
 
         <form onSubmit={handleSubmit}>
-          <div className="input-group">
+          <motion.div className="input-group" variants={itemVariants}>
             <label htmlFor="admin-email">Email Address</label>
             <div style={{ position: 'relative' }}>
               <Mail size={16} style={{
@@ -76,9 +126,9 @@ export default function Login() {
                 style={{ paddingLeft: 38 }}
               />
             </div>
-          </div>
+          </motion.div>
 
-          <div className="input-group">
+          <motion.div className="input-group" variants={itemVariants}>
             <label htmlFor="admin-password">Password</label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} style={{
@@ -107,9 +157,9 @@ export default function Login() {
                 {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-          </div>
+          </motion.div>
 
-          <button className="btn btn-primary" type="submit" disabled={loading}>
+          <motion.button className="btn btn-primary" type="submit" disabled={loading} variants={itemVariants}>
             {loading ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
@@ -118,12 +168,12 @@ export default function Login() {
             ) : (
               'Sign In'
             )}
-          </button>
+          </motion.button>
         </form>
 
-        <p style={{ marginTop: 24, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+        <motion.p style={{ marginTop: 24, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }} variants={itemVariants}>
           This portal is restricted to authorized administrators only.
-        </p>
+        </motion.p>
       </motion.div>
     </div>
   );

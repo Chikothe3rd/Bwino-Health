@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AdminApiService } from '../services/admin.service';
-import { Search, Plus, ChevronLeft, ChevronRight, UserCog, Trash2, X, Eye } from 'lucide-react';
+import { Search, Plus, ChevronLeft, ChevronRight, UserCog, Trash2, X, Eye, Grid, List, CheckCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function UserManagement() {
   const [users, setUsers] = useState<any[]>([]);
@@ -14,6 +15,7 @@ export default function UserManagement() {
   const [showCreate, setShowCreate] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -43,7 +45,7 @@ export default function UserManagement() {
   const handleStatusChange = async (id: string, status: string) => {
     try {
       await AdminApiService.updateUserStatus(id, status);
-      showToast(`User ${status.toLowerCase()}`);
+      showToast(`User status set to ${status.toLowerCase()}`);
       loadUsers();
     } catch (err: any) { showToast(err.message, 'error'); }
   };
@@ -60,7 +62,7 @@ export default function UserManagement() {
     if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
     try {
       await AdminApiService.deleteUser(id);
-      showToast('User deleted');
+      showToast('User successfully removed');
       loadUsers();
     } catch (err: any) { showToast(err.message, 'error'); }
   };
@@ -82,16 +84,51 @@ export default function UserManagement() {
     return <span className={`badge ${map[status] || 'badge-gray'}`}>{status || 'ACTIVE'}</span>;
   };
 
+  const listContainerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.05
+      }
+    }
+  };
+
+  const listItemVariants = {
+    hidden: { opacity: 0, y: 10 },
+    show: { opacity: 1, y: 0 }
+  };
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>User Management</h1>
-          <p>{total} total users</p>
+          <p>{total} total registered accounts</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
-          <Plus size={16} /> Create User
-        </button>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {/* View Toggler */}
+          <div className="view-toggle" style={{ marginRight: 8 }}>
+            <button 
+              className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
+              onClick={() => setViewMode('table')}
+              title="Table View"
+            >
+              <List size={14} /> Table
+            </button>
+            <button 
+              className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+              onClick={() => setViewMode('grid')}
+              title="Grid View"
+            >
+              <Grid size={14} /> Cards
+            </button>
+          </div>
+
+          <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+            <Plus size={16} /> Create User
+          </button>
+        </div>
       </div>
 
       {/* Toolbar */}
@@ -120,120 +157,206 @@ export default function UserManagement() {
         </select>
       </div>
 
-      {/* Table */}
-      <div className="data-table-container">
-        {loading ? (
-          <div className="loading-spinner"><div className="spinner" /></div>
-        ) : (
-          <>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Joined</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map(u => (
-                  <tr key={u.id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div className="sidebar-avatar" style={{ width: 32, height: 32, fontSize: 12 }}>
-                          {getUserName(u).charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ fontWeight: 500 }}>{getUserName(u)}</span>
-                            {(u.doctorProfile?.isVerified || u.pharmacyProfile?.isVerified) && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', background: 'var(--success)', color: 'white', fontSize: 9, fontWeight: 700 }} title="Verified profile">✓</span>
-                            )}
+      {/* Main List Area */}
+      {loading ? (
+        <div className="loading-spinner">
+          <div className="spinner" />
+          <span className="loading-text">Retrieving accounts...</span>
+        </div>
+      ) : (
+        <>
+          <AnimatePresence mode="wait">
+            {viewMode === 'table' ? (
+              <motion.div 
+                key="table-view"
+                className="data-table-container"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>User Details</th>
+                      <th>Role</th>
+                      <th>Account Status</th>
+                      <th>Registration Date</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <motion.tbody 
+                    variants={listContainerVariants}
+                    initial="hidden"
+                    animate="show"
+                  >
+                    {users.map(u => (
+                      <motion.tr key={u.id} variants={listItemVariants}>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <div className="sidebar-avatar" style={{ width: 34, height: 34, fontSize: 13 }}>
+                              {getUserName(u).charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ fontWeight: 600 }}>{getUserName(u)}</span>
+                                {(u.doctorProfile?.isVerified || u.pharmacyProfile?.isVerified) && (
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', background: 'var(--success)', color: 'white', fontSize: 9, fontWeight: 700 }} title="Verified profile">✓</span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
+                            </div>
                           </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
+                        </td>
+                        <td>{roleBadge(u.role)}</td>
+                        <td>{statusBadge(u.status)}</td>
+                        <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {new Date(u.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button className="btn btn-outline btn-sm" title="View Profile" onClick={() => setSelectedUser(u)}>
+                              <Eye size={14} />
+                            </button>
+                            <select
+                              className="input"
+                              style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+                              value={u.status || 'ACTIVE'}
+                              onChange={e => handleStatusChange(u.id, e.target.value)}
+                            >
+                              <option value="ACTIVE">Active</option>
+                              <option value="SUSPENDED">Suspend</option>
+                              <option value="DEACTIVATED">Deactivate</option>
+                            </select>
+                            <button className="btn btn-outline btn-sm" style={{ color: 'var(--danger)' }} title="Remove Account" onClick={() => handleDelete(u.id)}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ))}
+                    {users.length === 0 && (
+                      <tr><td colSpan={5} className="empty-state">No user records match filter criteria</td></tr>
+                    )}
+                  </motion.tbody>
+                </table>
+              </motion.div>
+            ) : (
+              <motion.div 
+                key="grid-view"
+                className="user-grid"
+                variants={listContainerVariants}
+                initial="hidden"
+                animate="show"
+                exit={{ opacity: 0 }}
+              >
+                {users.map(u => (
+                  <motion.div key={u.id} className="user-grid-card" variants={listItemVariants}>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 16 }}>
+                      <div className="sidebar-avatar" style={{ width: 44, height: 44, fontSize: 16 }}>
+                        {getUserName(u).charAt(0).toUpperCase()}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <h4 style={{ fontWeight: 700, fontSize: 14, margin: 0, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '80%' }}>
+                            {getUserName(u)}
+                          </h4>
+                          {(u.doctorProfile?.isVerified || u.pharmacyProfile?.isVerified) && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, borderRadius: '50%', background: 'var(--success)', color: 'white', fontSize: 9, fontWeight: 700 }} title="Verified profile">✓</span>
+                          )}
                         </div>
+                        <p style={{ fontSize: 12, color: 'var(--text-muted)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{u.email}</p>
                       </div>
-                    </td>
-                    <td>{roleBadge(u.role)}</td>
-                    <td>{statusBadge(u.status)}</td>
-                    <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {new Date(u.createdAt).toLocaleDateString()}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="btn btn-outline btn-sm" title="View Details" onClick={() => setSelectedUser(u)}>
-                          <Eye size={14} />
-                        </button>
-                        <select
-                          className="input"
-                          style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
-                          value={u.status || 'ACTIVE'}
-                          onChange={e => handleStatusChange(u.id, e.target.value)}
-                        >
-                          <option value="ACTIVE">Active</option>
-                          <option value="SUSPENDED">Suspend</option>
-                          <option value="DEACTIVATED">Deactivate</option>
-                        </select>
-                        <button className="btn btn-outline btn-sm" title="Delete" onClick={() => handleDelete(u.id)}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                      {roleBadge(u.role)}
+                      {statusBadge(u.status)}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6, justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                      <button className="btn btn-outline btn-sm" onClick={() => setSelectedUser(u)} style={{ flex: 1 }}>
+                        <Eye size={13} style={{ marginRight: 4 }} /> Profile
+                      </button>
+                      <button className="btn btn-outline btn-sm" style={{ color: 'var(--danger)' }} onClick={() => handleDelete(u.id)} title="Delete">
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </motion.div>
                 ))}
                 {users.length === 0 && (
-                  <tr><td colSpan={5} className="empty-state">No users found</td></tr>
+                  <div className="empty-state" style={{ gridColumn: '1/-1' }}>No user records match filter criteria</div>
                 )}
-              </tbody>
-            </table>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-            <div className="pagination">
-              <span>Showing {users.length} of {total} users</span>
-              <div className="pagination-btns">
-                <button className="btn btn-outline btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-                  <ChevronLeft size={14} /> Prev
-                </button>
-                <span style={{ padding: '6px 12px', fontSize: 13 }}>Page {page} of {totalPages}</span>
-                <button className="btn btn-outline btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-                  Next <ChevronRight size={14} />
-                </button>
-              </div>
+          {/* Pagination */}
+          <div className="pagination" style={{ marginTop: 20 }}>
+            <span>Showing {users.length} of {total} results</span>
+            <div className="pagination-btns">
+              <button className="btn btn-outline btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                <ChevronLeft size={14} /> Prev
+              </button>
+              <span style={{ padding: '6px 12px', fontSize: 13 }}>Page {page} of {totalPages}</span>
+              <button className="btn btn-outline btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+                Next <ChevronRight size={14} />
+              </button>
             </div>
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
 
       {/* Create User Modal */}
-      {showCreate && <CreateUserModal onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); loadUsers(); showToast('User created'); }} />}
+      {showCreate && (
+        <CreateUserModal 
+          onClose={() => setShowCreate(false)} 
+          onCreated={() => { 
+            setShowCreate(false); 
+            loadUsers(); 
+            showToast('User registration complete'); 
+          }} 
+        />
+      )}
 
       {/* User Detail Modal */}
       {selectedUser && (
         <div className="modal-overlay" onClick={() => setSelectedUser(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
             <div className="modal-header">
-              <h2>User Details</h2>
+              <h2>Account Profiles</h2>
               <button className="btn btn-outline btn-icon" onClick={() => setSelectedUser(null)}><X size={16} /></button>
             </div>
             <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', background: 'var(--bg-glass)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 8 }}>
+                <div className="sidebar-avatar" style={{ width: 52, height: 52, fontSize: 20 }}>
+                  {getUserName(selectedUser).charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 700 }}>{getUserName(selectedUser)}</h3>
+                  <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>ID: {selectedUser.id}</p>
+                </div>
+              </div>
+
               <div className="setting-row">
-                <div className="setting-info"><h4>Email</h4></div>
+                <div className="setting-info"><h4>Email Address</h4></div>
                 <span style={{ fontSize: 13 }}>{selectedUser.email}</span>
               </div>
               <div className="setting-row">
-                <div className="setting-info"><h4>Role</h4></div>
+                <div className="setting-info"><h4>Access Role</h4></div>
                 {roleBadge(selectedUser.role)}
               </div>
               <div className="setting-row">
-                <div className="setting-info"><h4>Status</h4></div>
+                <div className="setting-info"><h4>Account State</h4></div>
                 {statusBadge(selectedUser.status)}
               </div>
+
               {(selectedUser.role === 'DOCTOR' || selectedUser.role === 'PHARMACY') && (
                 <div className="setting-row">
                   <div className="setting-info">
-                    <h4>Verification</h4>
+                    <h4>Clinical Verification</h4>
                     <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Profile Verified' : 'Profile Unverified'}
+                      {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Credential Verified' : 'Awaiting Credential Verification'}
                     </p>
                   </div>
                   <button
@@ -242,7 +365,7 @@ export default function UserManagement() {
                       const isCurrentlyVerified = !!(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified);
                       try {
                         await AdminApiService.verifyUser(selectedUser.id, !isCurrentlyVerified);
-                        showToast(isCurrentlyVerified ? 'Verification revoked' : 'User verified successfully');
+                        showToast(isCurrentlyVerified ? 'Credential verification revoked' : 'Credentials verified and active');
                         
                         const updatedUser = { ...selectedUser };
                         if (updatedUser.doctorProfile) {
@@ -258,20 +381,20 @@ export default function UserManagement() {
                       }
                     }}
                   >
-                    {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Revoke' : 'Verify'}
+                    {(selectedUser.doctorProfile?.isVerified || selectedUser.pharmacyProfile?.isVerified) ? 'Revoke Verification' : 'Verify Credentials'}
                   </button>
                 </div>
               )}
               <div className="setting-row">
-                <div className="setting-info"><h4>Phone</h4></div>
+                <div className="setting-info"><h4>Contact Number</h4></div>
                 <span style={{ fontSize: 13 }}>{selectedUser.phoneNumber || 'N/A'}</span>
               </div>
               <div className="setting-row">
-                <div className="setting-info"><h4>Joined</h4></div>
+                <div className="setting-info"><h4>Registration Date</h4></div>
                 <span style={{ fontSize: 13 }}>{new Date(selectedUser.createdAt).toLocaleString()}</span>
               </div>
               <div className="setting-row">
-                <div className="setting-info"><h4>Change Role</h4></div>
+                <div className="setting-info"><h4>Modify Authority Role</h4></div>
                 <select
                   className="input"
                   style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
@@ -289,7 +412,7 @@ export default function UserManagement() {
         </div>
       )}
 
-      {/* Toast */}
+      {/* Toast notifications */}
       {toast && <div className={`toast ${toast.type}`}>{toast.msg}</div>}
     </div>
   );
@@ -318,7 +441,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><UserCog size={20} style={{ display: 'inline', marginRight: 8 }} />Create User</h2>
+          <h2><UserCog size={20} style={{ display: 'inline', marginRight: 8, color: 'var(--accent)' }} />Register Account</h2>
           <button className="btn btn-outline btn-icon" onClick={onClose}><X size={16} /></button>
         </div>
 
@@ -326,7 +449,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
         <form onSubmit={handleSubmit}>
           <div className="input-group">
-            <label>Role</label>
+            <label>Access Level Role</label>
             <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
               <option value="PATIENT">Patient</option>
               <option value="DOCTOR">Doctor</option>
@@ -369,15 +492,15 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {form.role === 'DOCTOR' && (
             <div className="input-group">
-              <label>Specialization</label>
-              <input className="input" value={form.specialization} onChange={e => setForm({ ...form, specialization: e.target.value })} placeholder="e.g., General Practice" />
+              <label>Medical Specialization</label>
+              <input className="input" value={form.specialization} onChange={e => setForm({ ...form, specialization: e.target.value })} placeholder="e.g., General Practitioner, Cardiologist" />
             </div>
           )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Creating...' : 'Create User'}
+              {loading ? 'Creating...' : 'Register User'}
             </button>
           </div>
         </form>

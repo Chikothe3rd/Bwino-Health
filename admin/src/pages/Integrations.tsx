@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { AdminApiService } from '../services/admin.service';
-import { Brain, Mail, CreditCard, Activity, CheckCircle, XCircle, RefreshCw, Download } from 'lucide-react';
+import { Brain, Mail, CreditCard, Activity, CheckCircle, XCircle, RefreshCw, Download, Database } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { motion } from 'framer-motion';
 
 interface ServiceCard {
   name: string;
@@ -12,9 +13,9 @@ interface ServiceCard {
 }
 
 const services: ServiceCard[] = [
-  { name: 'Groq AI Engine', icon: Brain, description: 'Large Language Model for health assistant', envKey: 'GROQ_API_KEY', color: 'var(--success)' },
-  { name: 'Gmail SMTP', icon: Mail, description: 'Transactional email delivery', envKey: 'GMAIL_USER', color: 'var(--info)' },
-  { name: 'PawaPay Payments', icon: CreditCard, description: 'Mobile money payment processing', envKey: 'PAWAPAY_API_KEY', color: 'var(--warning)' },
+  { name: 'Groq AI Engine', icon: Brain, description: 'Large Language Model for health assistant RAG answering', envKey: 'GROQ_API_KEY', color: 'var(--success)' },
+  { name: 'Gmail SMTP', icon: Mail, description: 'Transactional emails & security code delivery', envKey: 'GMAIL_USER', color: 'var(--info)' },
+  { name: 'PawaPay Payments', icon: CreditCard, description: 'Mobile money gateway API integrations', envKey: 'PAWAPAY_API_KEY', color: 'var(--warning)' },
 ];
 
 export default function Integrations() {
@@ -78,14 +79,21 @@ export default function Integrations() {
     }
   };
 
-  if (loading) return <div className="loading-spinner"><div className="spinner" /></div>;
+  if (loading) {
+    return (
+      <div className="loading-spinner">
+        <div className="spinner" />
+        <span className="loading-text">Analyzing network nodes & backup keys...</span>
+      </div>
+    );
+  }
 
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1>Integrations & Services</h1>
-          <p>Monitor third-party service connectivity and health</p>
+          <h1>Integrations & Service Health</h1>
+          <p>Monitor real-time network latency, environment configurations, and server systems</p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-primary" onClick={handleExportBackup} disabled={exporting}>
@@ -100,31 +108,31 @@ export default function Integrations() {
       </div>
 
       {/* Service Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20, marginBottom: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, marginBottom: 28 }}>
         {services.map(svc => (
           <div key={svc.name} className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
-                  width: 42, height: 42, borderRadius: 'var(--radius-md)',
-                  background: `${svc.color}15`, color: svc.color,
+                  width: 44, height: 44, borderRadius: 'var(--radius-md)',
+                  background: `${svc.color}12`, color: svc.color,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   <svc.icon size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: 15, fontWeight: 600 }}>{svc.name}</h3>
+                  <h3 style={{ fontSize: 15, fontWeight: 700 }}>{svc.name}</h3>
                   <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>{svc.description}</p>
                 </div>
               </div>
               <span className="badge badge-green" style={{ gap: 4 }}>
-                <CheckCircle size={12} /> Connected
+                <span className="status-dot healthy" /> Active
               </span>
             </div>
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4 style={{ fontSize: 12 }}>Environment Variable</h4>
-                <p style={{ fontFamily: 'monospace', fontSize: 11 }}>{svc.envKey}</p>
+                <h4 style={{ fontSize: 12 }}>Credentials Context Key</h4>
+                <p style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-muted)' }}>{svc.envKey}</p>
               </div>
               <span className="badge badge-gray">Configured</span>
             </div>
@@ -132,46 +140,50 @@ export default function Integrations() {
         ))}
       </div>
 
-      {/* System Status */}
+      {/* System Infrastructure Detail Grid */}
       <div className="glass-card">
-        <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Activity size={18} /> System Infrastructure
+        <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Activity size={18} style={{ color: 'var(--accent)' }} /> Infrastructure Status
         </h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: 24 }}>
-          {/* Infrastructure Metrics List */}
+          {/* Infrastructure Metrics */}
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4>PostgreSQL Database</h4>
-                <p>Primary data store — Latency: {health?.database?.latencyMs || 0}ms</p>
+                <h4>PostgreSQL Cluster Database</h4>
+                <p>Health check ping latency: {health?.database?.latencyMs || 0}ms</p>
               </div>
               <span className={`badge ${health?.database?.status === 'healthy' ? 'badge-green' : 'badge-red'}`}>
-                {health?.database?.status === 'healthy' ? <CheckCircle size={12} /> : <XCircle size={12} />}
+                <span className={`status-dot ${health?.database?.status === 'healthy' ? 'healthy' : 'unhealthy'}`} />
                 {health?.database?.status || 'unknown'}
               </span>
             </div>
 
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4>NestJS Backend</h4>
-                <p>API Server — Uptime: {health?.uptime ? formatUptime(health.uptime) : 'N/A'}</p>
+                <h4>NestJS API Application Engine</h4>
+                <p>Platform Uptime: {health?.uptime ? formatUptime(health.uptime) : 'N/A'}</p>
               </div>
-              <span className="badge badge-green"><CheckCircle size={12} /> Running</span>
+              <span className="badge badge-green">
+                <span className="status-dot healthy" /> Running
+              </span>
             </div>
 
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4>WebSocket Gateway</h4>
-                <p>Real-time notifications and consultations</p>
+                <h4>Real-time Gateway WS Server</h4>
+                <p>Bi-directional consultations connections</p>
               </div>
-              <span className="badge badge-green"><CheckCircle size={12} /> Active</span>
+              <span className="badge badge-green">
+                <span className="status-dot healthy" /> Active
+              </span>
             </div>
 
             <div className="setting-row" style={{ margin: 0 }}>
               <div className="setting-info">
-                <h4>Memory Usage</h4>
-                <p>Heap: {health?.memory?.heapUsedMB || 0}MB / {health?.memory?.heapTotalMB || 0}MB</p>
+                <h4>System Memory Footprint</h4>
+                <p>Heap usage: {health?.memory?.heapUsedMB || 0}MB / {health?.memory?.heapTotalMB || 0}MB</p>
               </div>
               <span className={`badge ${(health?.memory?.heapUsedMB || 0) < (health?.memory?.heapTotalMB || 1) * 0.8 ? 'badge-green' : 'badge-orange'}`}>
                 {health?.memory ? Math.round((health.memory.heapUsedMB / health.memory.heapTotalMB) * 100) : 0}%
@@ -180,21 +192,27 @@ export default function Integrations() {
           </div>
 
           {/* Interactive Latency Line Chart */}
-          <div className="chart-container" style={{ margin: 0, padding: 18, background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', minHeight: 220 }}>
-            <h4 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 12 }}>Database Latency History (ms)</h4>
+          <div className="chart-container" style={{ margin: 0, padding: 20, background: 'var(--bg-glass)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', minHeight: 240 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h4 style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Database size={14} style={{ color: 'var(--info)' }} /> Database Latency Stream
+              </h4>
+              <span className="live-indicator">Live</span>
+            </div>
+            
             {latencyHistory.length > 0 ? (
               <ResponsiveContainer width="100%" height={150}>
                 <LineChart data={latencyHistory}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                  <XAxis dataKey="time" stroke="#64748b" fontSize={9} tickLine={false} />
-                  <YAxis stroke="#64748b" fontSize={9} tickLine={false} />
-                  <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, fontSize: 10 }} />
-                  <Line type="monotone" dataKey="latency" stroke="var(--accent)" strokeWidth={2.5} activeDot={{ r: 5 }} dot={{ r: 2 }} name="Latency (ms)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="time" stroke="var(--text-muted)" fontSize={9} tickLine={false} />
+                  <YAxis stroke="var(--text-muted)" fontSize={9} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 10 }} />
+                  <Line type="monotone" dataKey="latency" stroke="var(--accent)" strokeWidth={2} activeDot={{ r: 5 }} dot={{ r: 2 }} name="Latency (ms)" />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="empty-state" style={{ padding: '20px 0', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <p style={{ fontSize: 12 }}>Waiting for database queries...</p>
+                <p style={{ fontSize: 12 }}>Gathering latency timeline parameters...</p>
               </div>
             )}
           </div>

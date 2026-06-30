@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Logo } from './Logo';
 import {
   LayoutDashboard, Users, ScrollText, Settings, FileText,
-  BarChart3, Plug, LogOut, Menu, X, Shield,
+  BarChart3, Plug, LogOut, Menu, X, Shield, Clock, Calendar
 } from 'lucide-react';
 
 const navItems = [
@@ -23,6 +23,12 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [time, setTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -35,12 +41,21 @@ export default function Layout() {
     return acc;
   }, {} as Record<string, typeof navItems>);
 
+  // Helper to get active page title
+  const getPageTitle = () => {
+    const activeItem = navItems.find(item => {
+      if (item.to === '/') return location.pathname === '/';
+      return location.pathname.startsWith(item.to);
+    });
+    return activeItem ? activeItem.label : 'Admin Portal';
+  };
+
   return (
     <div className="admin-layout">
       {/* Sidebar */}
       <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <Logo size={32} />
+          <Logo size={36} />
           <div className="sidebar-brand-text">
             <h2>Bwino<span style={{ color: 'var(--accent)' }}>Health</span></h2>
             <span>Admin Portal</span>
@@ -61,6 +76,23 @@ export default function Layout() {
                 >
                   <item.icon size={18} />
                   {item.label}
+                  {location.pathname === item.to && (
+                    <motion.div
+                      layoutId="activeIndicator"
+                      className="sidebar-active-indicator"
+                      style={{
+                        position: 'absolute',
+                        left: '-10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        width: '3px',
+                        height: '24px',
+                        background: 'linear-gradient(180deg, var(--accent-light), var(--accent-dark))',
+                        borderRadius: '0 3px 3px 0'
+                      }}
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    />
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -78,8 +110,8 @@ export default function Layout() {
             </div>
           </div>
           <button
-            className="btn btn-outline btn-sm"
-            style={{ width: '100%', marginTop: 10 }}
+            className="btn btn-outline btn-sm btn-full"
+            style={{ marginTop: 10 }}
             onClick={handleLogout}
           >
             <LogOut size={14} />
@@ -89,40 +121,47 @@ export default function Layout() {
       </aside>
 
       {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-            zIndex: 99, display: 'none',
-          }}
-          className="mobile-overlay"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      <div
+        className={`mobile-overlay ${sidebarOpen ? 'visible' : ''}`}
+        onClick={() => setSidebarOpen(false)}
+      />
 
       {/* Main Content */}
       <div className="admin-main">
         <header className="admin-header">
-          <button className="mobile-menu-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
-            {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="badge badge-green">
+          <div className="header-left">
+            <button className="mobile-menu-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
+              {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+            <span className="badge badge-accent" style={{ gap: 4 }}>
               <Shield size={12} /> Super Admin
             </span>
+            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '12px' }} className="nav-desktop">
+              {getPageTitle()}
+            </h2>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, color: 'var(--text-secondary)' }}>
-            <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+          
+          <div className="header-right">
+            <div className="header-time">
+              <Calendar size={14} />
+              <span>{time.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+            </div>
+            <div className="header-divider" />
+            <div className="header-time">
+              <Clock size={14} />
+              <span>{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</span>
+            </div>
           </div>
         </header>
 
         <main className="admin-content">
           <AnimatePresence mode="wait">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.2 }}
+              key={location.pathname}
+              initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -12, filter: 'blur(4px)' }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
             >
               <Outlet />
             </motion.div>
