@@ -71,6 +71,13 @@ export default function Dashboard() {
 
   return (
     <div>
+      <div className="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Platform overview and real-time metrics</p>
+        </div>
+      </div>
+
       {/* Premium Greeting Banner */}
       <motion.div
         className="greeting-banner"
@@ -79,9 +86,6 @@ export default function Dashboard() {
         transition={{ duration: 0.5 }}
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span className="greeting-emoji">
-            {greeting === 'Good morning' ? '☀️' : greeting === 'Good afternoon' ? '🌤️' : '🌙'}
-          </span>
           <div>
             <h2>{greeting}, {adminName}</h2>
             <p>Welcome back! Here's the platform activity overview and health diagnostics for today.</p>
@@ -201,7 +205,7 @@ export default function Dashboard() {
 
         {/* System Health Status */}
         <div className="chart-container">
-          <h3><Database size={16} style={{ color: 'var(--info)' }} />Platform Diagnostics & Health</h3>
+          <h3><Database size={16} style={{ color: 'var(--info)' }} />System Health</h3>
           {health ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="setting-row" style={{ margin: 0 }}>

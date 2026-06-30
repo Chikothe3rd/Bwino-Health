@@ -136,9 +136,9 @@ export default function Layout() {
             <span className="badge badge-accent" style={{ gap: 4 }}>
               <Shield size={12} /> Super Admin
             </span>
-            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '12px' }} className="nav-desktop">
+            <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '12px' }} className="nav-desktop">
               {getPageTitle()}
-            </h2>
+            </span>
           </div>
           
           <div className="header-right">
