@@ -106,6 +106,8 @@ export class AiService {
 
   async generateResponse(query: string, language: string = 'ENGLISH', history: any[] = [], userId?: string) {
     const startTime = Date.now();
+    let ragContext = '';
+    let retrievedSources: any[] = [];
     try {
       if (!this.hasGroqKey) {
         throw new InternalServerErrorException('AI service is not configured. Please contact support.');
@@ -164,8 +166,6 @@ export class AiService {
       }
 
       // 2. Hybrid RAG Search (Semantic + Keyword)
-      let ragContext = '';
-      let retrievedSources: any[] = [];
       try {
         const ext = await this.getExtractor();
         const output = await ext(safeQuery, { pooling: 'mean', normalize: true });
@@ -251,8 +251,49 @@ export class AiService {
 
       return { response: text, isEmergency: false, language: normalizedLanguage };
     } catch (error) {
-      console.error('Groq LLaMA-3 API Error:', error);
-      throw new InternalServerErrorException('Expert AI service unavailable');
+      console.error('Groq LLaMA-3 API Error (Attempting Local RAG Fallback):', error);
+      
+      const normalizedLanguage = this.normalizeLanguage(language);
+      const safeQuery = String(query || '').trim().slice(0, 2000);
+      const disclaimer = this.getDisclaimer(normalizedLanguage);
+
+      // Construct a meaningful fallback response using the RAG Context retrieved from our DB
+      let fallbackText = '';
+      if (ragContext) {
+        fallbackText = `[BwinoHealth Assistant (Local RAG Fallback Mode)]\n\nI am currently running in local fallback mode. Here is what is documented in our health records about your query:\n\n${ragContext}`;
+      } else {
+        if (normalizedLanguage === 'BEMBA') {
+          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nNshakwete ubulwele buli bonse muli RAG. Kuti nakwaafwa pa fya Malaria, Ubusaka bwa kwa Mayo Uwimita, Kolera, no Kusunga abana.`;
+        } else if (normalizedLanguage === 'LOZI') {
+          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nHa ku na litaba ze mwa RAG. Mu kete litaba za Malaria, Baima, Kolera, kamba Lico za banana.`;
+        } else if (normalizedLanguage === 'TONGA') {
+          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nTaakwe zyakulya nanka zyakusilika muli RAG. Amubone Malaliya, Bamatumbu, Kolera, alimwi a Banike.`;
+        } else {
+          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nI could not find matching articles in the local health library. Please ask a question about Malaria, Maternal Health, Cholera, or Child Nutrition.`;
+        }
+      }
+
+      if (!fallbackText.includes(disclaimer)) {
+        fallbackText += `\n\n${disclaimer}`;
+      }
+
+      try {
+        await this.prisma.aILog.create({
+          data: {
+            userId,
+            query: safeQuery,
+            response: fallbackText,
+            sources: retrievedSources,
+            latency: Date.now() - startTime,
+            isEmergency: false,
+            language: normalizedLanguage,
+          }
+        });
+      } catch (e) {
+        console.warn('aILog local log failed:', e.message);
+      }
+
+      return { response: fallbackText, isEmergency: false, language: normalizedLanguage };
     }
   }
 
