@@ -48,7 +48,7 @@ export class AuthController {
   }
 
   @Post('admin-reset-password')
-  async adminResetPassword(@Body() body: { email: string; newPassword?: string }) {
+  async adminResetPassword(@Body() body: { email: string; newPassword: string }) {
     return this.authService.adminResetPasswordDirect(body.email, body.newPassword);
   }
 }
