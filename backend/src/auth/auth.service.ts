@@ -292,4 +292,24 @@ export class AuthService {
       throw new InternalServerErrorException('Failed to delete account.');
     }
   }
+
+  async adminResetPasswordDirect(email: string, newPass: string) {
+    if (!newPass || newPass.length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters long.');
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (!user || user.role !== 'ADMIN') {
+      throw new BadRequestException('Invalid administrator email.');
+    }
+
+    const hashedPassword = await bcrypt.hash(newPass, 10);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword }
+    });
+
+    return { message: 'Admin password has been reset successfully.' };
+  }
 }

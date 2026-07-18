@@ -36,6 +36,8 @@ interface QuickActionButtonProps {
   onClick: () => void;
   icon: React.ElementType;
   label: string;
+  subtitle?: string;
+  gradient?: string;
 }
 
 interface SideCardProps {
@@ -74,11 +76,23 @@ const MetricCard: React.FC<MetricCardProps> = ({ type, icon: Icon, color, value,
   </motion.div>
 );
 
-const QuickActionButton: React.FC<QuickActionButtonProps> = ({ onClick, icon: Icon, label }) => (
-  <button onClick={onClick} className="btn-primary-action">
-    <Icon size={18} />
-    <span>{label}</span>
-  </button>
+const QuickActionButton: React.FC<QuickActionButtonProps> = ({ onClick, icon: Icon, label, subtitle, gradient }) => (
+  <motion.button
+    onClick={onClick}
+    className="action-card-modern"
+    whileHover={{ y: -4, scale: 1.02 }}
+    whileTap={{ scale: 0.97 }}
+    transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+  >
+    <div className="action-card-icon" style={{ background: gradient || 'linear-gradient(135deg, #16a34a, #15803d)' }}>
+      <Icon size={22} strokeWidth={2.2} />
+    </div>
+    <div className="action-card-text">
+      <span className="action-card-label">{label}</span>
+      {subtitle && <span className="action-card-subtitle">{subtitle}</span>}
+    </div>
+    <div className="action-card-arrow">→</div>
+  </motion.button>
 );
 
 const SideCard: React.FC<SideCardProps> = ({ title, children }) => (
@@ -644,10 +658,10 @@ const Dashboard: React.FC = () => {
       </Drawer>
 
       <section className="primary-actions-grid">
-        <QuickActionButton onClick={() => navigate('/chat')} icon={Zap} label="Talk to Expert AI" />
-        <QuickActionButton onClick={() => navigate('/data-collection')} icon={ClipboardList} label="Log All Vitals" />
-        <QuickActionButton onClick={() => navigate('/consultations')} icon={Calendar} label="Book Video Call" />
-        <QuickActionButton onClick={() => navigate('/health-vault')} icon={Shield} label="Open Health Vault" />
+        <QuickActionButton onClick={() => navigate('/chat')} icon={Zap} label="Talk to Expert AI" subtitle="Get instant medical guidance" gradient="linear-gradient(135deg, #16a34a, #0d9488)" />
+        <QuickActionButton onClick={() => navigate('/data-collection')} icon={ClipboardList} label="Log All Vitals" subtitle="Track your health metrics" gradient="linear-gradient(135deg, #3b82f6, #6366f1)" />
+        <QuickActionButton onClick={() => navigate('/doctors')} icon={Stethoscope} label="Talk to Doctor" subtitle="Book or call a specialist" gradient="linear-gradient(135deg, #f97316, #ef4444)" />
+        <QuickActionButton onClick={() => navigate('/health-vault')} icon={Shield} label="Health Vault" subtitle="View secure health records" gradient="linear-gradient(135deg, #8b5cf6, #a855f7)" />
       </section>
 
       <section className="patient-snapshot-grid">
@@ -1165,71 +1179,132 @@ const Dashboard: React.FC = () => {
         .primary-actions-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 12px;
+          gap: 16px;
         }
+
+        .action-card-modern {
+          position: relative;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 20px 18px;
+          background: #ffffff;
+          border: 1.5px solid #e2e8f0;
+          border-radius: 20px;
+          cursor: pointer;
+          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+          text-align: left;
+          overflow: hidden;
+        }
+        .action-card-modern::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          border-radius: 20px;
+          background: linear-gradient(135deg, rgba(22, 163, 74, 0.03) 0%, rgba(255,255,255,0) 60%);
+          opacity: 0;
+          transition: opacity 0.3s;
+        }
+        .action-card-modern:hover {
+          border-color: #bbf7d0;
+          box-shadow: 0 12px 32px -8px rgba(22, 163, 74, 0.15), 0 4px 8px rgba(0,0,0,0.04);
+        }
+        .action-card-modern:hover::before { opacity: 1; }
+        .action-card-modern:focus-visible {
+          outline: 3px solid rgba(22, 163, 74, 0.28);
+          outline-offset: 2px;
+        }
+
+        .action-card-icon {
+          width: 48px;
+          height: 48px;
+          border-radius: 14px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #fff;
+          flex-shrink: 0;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+
+        .action-card-text {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          flex: 1;
+          min-width: 0;
+        }
+        .action-card-label {
+          font-size: 0.92rem;
+          font-weight: 800;
+          color: #0f172a;
+          line-height: 1.2;
+        }
+        .action-card-subtitle {
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #64748b;
+          line-height: 1.3;
+        }
+        .action-card-arrow {
+          font-size: 1.1rem;
+          color: #cbd5e1;
+          font-weight: 700;
+          transition: transform 0.2s, color 0.2s;
+          flex-shrink: 0;
+        }
+        .action-card-modern:hover .action-card-arrow {
+          transform: translateX(3px);
+          color: #16a34a;
+        }
+
         .patient-snapshot-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 12px;
+          gap: 14px;
         }
         .patient-snapshot-card {
           min-height: 96px;
-          border-radius: 18px;
-          border: 1.5px solid #d1fae5;
+          border-radius: 20px;
+          border: 1.5px solid #e2e8f0;
           background: #fff;
-          padding: 18px;
+          padding: 20px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 14px;
-          box-shadow: 0 8px 20px rgba(22, 163, 74, 0.06);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
           color: #16a34a;
+          transition: all 0.2s;
+        }
+        .patient-snapshot-card:hover {
+          border-color: #bbf7d0;
+          box-shadow: 0 8px 20px rgba(22, 163, 74, 0.08);
         }
         .patient-snapshot-card.dark {
-          background: #0f172a;
-          border-color: #0f172a;
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+          border-color: transparent;
           color: #22c55e;
         }
         .patient-snapshot-card span {
           display: block;
-          color: #000000;
+          color: #64748b;
           font-size: 0.78rem;
-          font-weight: 800;
+          font-weight: 700;
           text-transform: uppercase;
+          letter-spacing: 0.04em;
         }
         .patient-snapshot-card.dark span { color: #94a3b8; }
         .patient-snapshot-card strong {
           display: block;
-          color: #000000;
-          font-size: 1.2rem;
+          color: #0f172a;
+          font-size: 1.3rem;
+          font-weight: 900;
           line-height: 1.2;
           margin-top: 4px;
         }
         .patient-snapshot-card.dark strong { color: #fff; }
-        .btn-primary-action {
-          border: 1px solid var(--primary);
-          background: var(--primary);
-          color: var(--white);
-          min-height: 52px;
-          border-radius: 14px;
-          padding: 0 14px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          font-weight: 800;
-          font-size: 0.9rem;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .btn-primary-action:hover {
-          background: var(--primary-hover);
-          transform: translateY(-1px);
-        }
-        .btn-primary-action:focus-visible {
-          outline: 3px solid rgba(22, 163, 74, 0.28);
-          outline-offset: 2px;
-        }
 
         .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(20px, 3vw, 32px); }
         .dash-col { display: flex; flex-direction: column; gap: clamp(16px, 2vw, 24px); }
@@ -1341,7 +1416,7 @@ const Dashboard: React.FC = () => {
           .dash-grid { grid-template-columns: 1fr; }
           .side-col { order: 2; }
           .main-col { order: 1; }
-          .primary-actions-grid { grid-template-columns: 1fr 1fr; }
+          .primary-actions-grid { grid-template-columns: repeat(2, 1fr); }
           .patient-snapshot-grid { grid-template-columns: 1fr; }
         }
 
@@ -1350,6 +1425,8 @@ const Dashboard: React.FC = () => {
           .header-actions { width: 100%; justify-content: stretch; }
           .header-actions .btn-soft { flex: 1; min-width: 0; }
           .primary-actions-grid { grid-template-columns: 1fr; }
+          .action-card-modern { padding: 16px 14px; }
+          .action-card-icon { width: 42px; height: 42px; border-radius: 12px; }
           .button-row { grid-template-columns: 1fr; }
         }
       `}</style>

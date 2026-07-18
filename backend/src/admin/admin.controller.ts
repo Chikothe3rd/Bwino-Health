@@ -130,4 +130,15 @@ export class AdminController {
   getSystemHealth() {
     return this.adminService.getSystemHealth();
   }
+
+  // ─── Appointments Management ──────────────────────────────────
+  @Get('appointments')
+  getAppointments(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.adminService.getAppointments({ page, limit, status, search });
+  }
 }

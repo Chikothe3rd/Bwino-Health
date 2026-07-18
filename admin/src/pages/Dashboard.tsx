@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AdminApiService } from '../services/admin.service';
 import {
   Users, Stethoscope, ShoppingCart, Brain, Activity, Database, Clock,
@@ -11,6 +11,7 @@ import { motion, Variants } from 'framer-motion';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -126,7 +127,15 @@ export default function Dashboard() {
 
       {/* KPI Cards Grid */}
       <div className="kpi-grid">
-        <motion.div className="kpi-card" custom={0} variants={cardVariants} initial="hidden" animate="visible">
+        <motion.div
+          className="kpi-card"
+          custom={0}
+          variants={cardVariants}
+          initial="hidden"
+          animate="visible"
+          onClick={() => navigate('/users')}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="kpi-icon green"><Users size={22} /></div>
           <div className="kpi-content">
             <h3>Total Users</h3>
@@ -138,7 +147,15 @@ export default function Dashboard() {
           <span className="kpi-trend up"><ArrowUpRight size={12} /> Live</span>
         </motion.div>
 
-        <motion.div className="kpi-card" custom={1} variants={cardVariants} initial="hidden" animate="visible">
+        <motion.div
+          className="kpi-card"
+          custom={1}
+          variants={cardVariants}
+          initial="hidden"
+          animate="visible"
+          onClick={() => navigate('/appointments')}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="kpi-icon blue"><Stethoscope size={22} /></div>
           <div className="kpi-content">
             <h3>Total Consultations</h3>

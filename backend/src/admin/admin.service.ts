@@ -477,4 +477,38 @@ export class AdminService {
       timestamp: new Date().toISOString(),
     };
   }
+
+  // ─── Appointments Management ──────────────────────────────────
+  async getAppointments(query: { page?: string; limit?: string; status?: string; search?: string }) {
+    const page = parseInt(query.page || '1');
+    const limit = parseInt(query.limit || '20');
+    const skip = (page - 1) * limit;
+
+    const where: any = {};
+    if (query.status) where.status = query.status;
+    if (query.search) {
+      where.OR = [
+        { patient: { firstName: { contains: query.search, mode: 'insensitive' } } },
+        { patient: { lastName: { contains: query.search, mode: 'insensitive' } } },
+        { doctor: { firstName: { contains: query.search, mode: 'insensitive' } } },
+        { doctor: { lastName: { contains: query.search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [appointments, total] = await Promise.all([
+      this.prisma.consultation.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { scheduledFor: 'desc' },
+        include: {
+          patient: true,
+          doctor: true,
+        },
+      }),
+      this.prisma.consultation.count({ where }),
+    ]);
+
+    return { appointments, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
 }

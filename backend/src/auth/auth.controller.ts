@@ -46,4 +46,9 @@ export class AuthController {
   async deleteAccount(@Request() req) {
     return this.authService.deleteAccount(req.user.id || req.user.sub);
   }
+
+  @Post('admin-reset-password')
+  async adminResetPassword(@Body() body: { email: string; newPassword?: string }) {
+    return this.authService.adminResetPasswordDirect(body.email, body.newPassword);
+  }
 }

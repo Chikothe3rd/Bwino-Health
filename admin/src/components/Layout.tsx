@@ -5,12 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Logo } from './Logo';
 import {
   LayoutDashboard, Users, ScrollText, Settings, FileText,
-  BarChart3, Plug, LogOut, Menu, X, Shield, Clock, Calendar
+  BarChart3, Plug, LogOut, Menu, X, Shield, Clock, Calendar, Sun, Moon
 } from 'lucide-react';
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard', section: 'OVERVIEW' },
   { to: '/users', icon: Users, label: 'User Management', section: 'MANAGEMENT' },
+  { to: '/appointments', icon: Calendar, label: 'Appointments', section: 'MANAGEMENT' },
   { to: '/audit-logs', icon: ScrollText, label: 'Audit Logs', section: 'MANAGEMENT' },
   { to: '/settings', icon: Settings, label: 'System Settings', section: 'CONFIGURATION' },
   { to: '/content', icon: FileText, label: 'Content', section: 'CONFIGURATION' },
@@ -24,6 +25,18 @@ export default function Layout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [time, setTime] = useState(new Date());
+  const [darkMode, setDarkMode] = useState(() => {
+    return localStorage.getItem('admin_dark_mode') === 'true';
+  });
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark-mode');
+    } else {
+      document.documentElement.classList.remove('dark-mode');
+    }
+    localStorage.setItem('admin_dark_mode', String(darkMode));
+  }, [darkMode]);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -142,6 +155,15 @@ export default function Layout() {
           </div>
           
           <div className="header-right">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="btn btn-outline btn-icon"
+              style={{ padding: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {darkMode ? <Sun size={18} style={{ color: '#fbbf24' }} /> : <Moon size={18} />}
+            </button>
+            <div className="header-divider" />
             <div className="header-time">
               <Calendar size={14} />
               <span>{time.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>

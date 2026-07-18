@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import UserManagement from './pages/UserManagement';
+import Appointments from './pages/Appointments';
 import AuditLogs from './pages/AuditLogs';
 import SystemSettings from './pages/SystemSettings';
 import ContentManagement from './pages/ContentManagement';
@@ -32,6 +33,7 @@ export default function App() {
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="users" element={<UserManagement />} />
+        <Route path="appointments" element={<Appointments />} />
         <Route path="audit-logs" element={<AuditLogs />} />
         <Route path="settings" element={<SystemSettings />} />
         <Route path="content" element={<ContentManagement />} />

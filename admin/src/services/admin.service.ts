@@ -16,6 +16,12 @@ export class AdminApiService extends ApiService {
   static verifyUser(id: string, isVerified: boolean) { return this.patch<any>(`/admin/users/${id}/verify`, { isVerified }); }
   static deleteUser(id: string) { return this.delete<any>(`/admin/users/${id}`); }
 
+  // Appointments
+  static getAppointments(params?: Record<string, string>) {
+    const query = params ? '?' + new URLSearchParams(params).toString() : '';
+    return this.get<any>(`/admin/appointments${query}`);
+  }
+
   // Audit Logs
   static getAuditLogs(params?: Record<string, string>) {
     const query = params ? '?' + new URLSearchParams(params).toString() : '';

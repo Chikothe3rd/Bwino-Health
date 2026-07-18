@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Stethoscope, Video, Loader2, MessageCircle, ShieldCheck, PhoneOff } from 'lucide-react';
+import { Search, Stethoscope, Video, Loader2, MessageCircle, ShieldCheck, PhoneOff, Calendar } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { io, Socket } from 'socket.io-client';
@@ -366,71 +366,152 @@ import { API_BASE_URL as API_URL } from '../config/api';
         </div>
       )}
 
-      {schedulingFor && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', borderRadius: 24, padding: 32, width: '90%', maxWidth: 500 }}>
-             <h3 style={{ fontWeight: 800, marginBottom: 8 }}>Schedule a Call</h3>
-             <p style={{ color: '#000000', fontSize: '0.9rem', marginBottom: 24 }}>Select a date and time for your consultation with Dr. {schedulingFor.lastName}</p>
-             
-             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
-               {doctorSlots.length > 0 ? (
-                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                   <p style={{ margin: 0, fontWeight: 700, fontSize: '0.9rem' }}>Available Slots:</p>
-                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, maxHeight: 150, overflowY: 'auto' }}>
-                     {doctorSlots.filter(s => !s.isBooked).map(s => (
-                       <button
-                         key={s.id}
-                         onClick={() => { setSelectedSlot(s); setScheduleDate(''); }}
-                         style={{
-                           padding: '8px 14px', borderRadius: 10, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
-                           background: selectedSlot?.id === s.id ? '#16a34a' : '#f1f5f9',
-                           color: selectedSlot?.id === s.id ? '#fff' : '#000000',
-                           border: selectedSlot?.id === s.id ? 'none' : '1px solid #cbd5e1'
-                         }}
-                       >
-                         {new Date(s.startTime).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-                       </button>
-                     ))}
-                   </div>
-                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0' }}>
-                     <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #cbd5e1' }} />
-                     <span style={{ fontSize: '0.8rem', color: '#000000' }}>OR CUSTOM TIME</span>
-                     <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #cbd5e1' }} />
-                   </div>
-                 </div>
-               ) : (
-                 <p style={{ margin: 0, fontSize: '0.85rem', color: '#000000' }}>No pre-defined slots. Choose a time below:</p>
-               )}
-               <input 
-                 type="datetime-local" 
-                 value={scheduleDate} 
-                 onChange={e => { setScheduleDate(e.target.value); setSelectedSlot(null); }} 
-                 style={{ padding: '14px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '1rem', outline: 'none' }} 
-                 min={new Date().toISOString().slice(0, 16)}
-               />
-               
-               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                 <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#000' }}>Briefly describe your symptoms/reason for consultation (optional):</label>
-                 <textarea
-                   value={patientNotes}
-                   onChange={e => setPatientNotes(e.target.value)}
-                   placeholder="e.g. Fever for 2 days, headache..."
-                   style={{ padding: '12px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', minHeight: 80, resize: 'vertical', fontFamily: 'inherit', outline: 'none', color: '#000' }}
-                 />
-               </div>
+      {schedulingFor && (() => {
+        // Group slots by date
+        const groupedSlots = doctorSlots.filter(s => !s.isBooked).reduce((acc: Record<string, any[]>, slot) => {
+          const dateStr = new Date(slot.startTime).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+          if (!acc[dateStr]) acc[dateStr] = [];
+          acc[dateStr].push(slot);
+          return acc;
+        }, {});
 
-               <button 
-                 onClick={handleScheduleCall}
-                 disabled={isBooking || (!scheduleDate && !selectedSlot)}
-                 style={{ padding: '14px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 800, fontSize: '1rem', cursor: (isBooking || (!scheduleDate && !selectedSlot)) ? 'not-allowed' : 'pointer', transition: 'background 0.2s' }}>
-                 {isBooking ? 'Scheduling...' : 'Schedule Call'}
-               </button>
-             </div>
-             
-             <button onClick={() => { setSchedulingFor(null); setScheduleDate(''); setSelectedSlot(null); setPatientNotes(''); }} style={{ width: '100%', padding: '12px', background: '#f1f5f9', border: 'none', borderRadius: 12, fontWeight: 700, cursor: 'pointer', transition: 'background 0.2s' }}>Cancel</button>
+        return (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.5)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+            <div style={{
+              background: '#fff', borderRadius: 24, padding: 28, width: '100%', maxWidth: 520,
+              boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
+              display: 'flex', flexDirection: 'column', gap: 20, maxHeight: '90vh', overflowY: 'auto',
+              border: '1.5px solid #e2e8f0'
+            }}>
+              {/* Doctor Mini-Profile Header */}
+              <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid #f1f5f9' }}>
+                <div style={{
+                  width: 52, height: 52, borderRadius: 12, background: '#f0fdf4',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#16a34a', fontWeight: 900, fontSize: '1.4rem', border: '1px solid #cbd5e1'
+                }}>
+                  {schedulingFor.profilePicture ? (
+                    <img src={schedulingFor.profilePicture} alt={schedulingFor.lastName} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 12 }} />
+                  ) : (
+                    schedulingFor.firstName?.charAt(0) || 'D'
+                  )}
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Schedule with Dr. {schedulingFor.lastName}</h3>
+                  <p style={{ margin: 2, fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>{schedulingFor.specialization || 'General Practitioner'}</p>
+                </div>
+              </div>
+
+              {/* Slots/Timetable Selection */}
+              <div>
+                {Object.keys(groupedSlots).length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Select Appointment Slot</label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 200, overflowY: 'auto', paddingRight: 4 }}>
+                      {Object.entries(groupedSlots).map(([dateLabel, slots]) => (
+                        <div key={dateLabel} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#16a34a', background: '#ecfdf3', padding: '3px 8px', borderRadius: 6, width: 'fit-content' }}>{dateLabel}</span>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 8 }}>
+                            {slots.map(s => {
+                              const timeStr = new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                              const isSelected = selectedSlot?.id === s.id;
+                              return (
+                                <button
+                                  key={s.id}
+                                  onClick={() => { setSelectedSlot(s); setScheduleDate(''); }}
+                                  style={{
+                                    padding: '8px 10px', borderRadius: 8, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer',
+                                    background: isSelected ? '#16a34a' : '#fff',
+                                    color: isSelected ? '#fff' : '#0f172a',
+                                    border: isSelected ? '1.5px solid #16a34a' : '1.5px solid #e2e8f0',
+                                    transition: 'all 0.2s', textAlign: 'center'
+                                  }}
+                                  onMouseEnter={e => { if (!isSelected) e.currentTarget.style.borderColor = '#16a34a'; }}
+                                  onMouseLeave={e => { if (!isSelected) e.currentTarget.style.borderColor = '#e2e8f0'; }}
+                                >
+                                  {timeStr}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '8px 0' }}>
+                      <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #e2e8f0' }} />
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>or pick custom time</span>
+                      <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #e2e8f0' }} />
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ margin: '0 0 10px', fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>No pre-defined slots available. Please select a custom time below:</p>
+                )}
+
+                <input
+                  type="datetime-local"
+                  value={scheduleDate}
+                  onChange={e => { setScheduleDate(e.target.value); setSelectedSlot(null); }}
+                  style={{
+                    width: '100%', padding: '12px 14px', borderRadius: 12, border: '1.5px solid #cbd5e1',
+                    fontSize: '0.95rem', fontWeight: 600, outline: 'none', color: '#0f172a', transition: 'border-color 0.2s'
+                  }}
+                  onFocus={e => e.currentTarget.style.borderColor = '#16a34a'}
+                  onBlur={e => e.currentTarget.style.borderColor = '#cbd5e1'}
+                  min={new Date().toISOString().slice(0, 16)}
+                />
+              </div>
+
+              {/* Symptoms Input */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Reason / Symptoms</label>
+                <textarea
+                  value={patientNotes}
+                  onChange={e => setPatientNotes(e.target.value)}
+                  placeholder="Describe how you feel (e.g., headache for 2 days, chest pain)..."
+                  style={{
+                    padding: '12px 14px', borderRadius: 12, border: '1.5px solid #cbd5e1',
+                    fontSize: '0.95rem', minHeight: 80, resize: 'vertical', fontFamily: 'inherit',
+                    outline: 'none', color: '#0f172a', transition: 'border-color 0.2s'
+                  }}
+                  onFocus={e => e.currentTarget.style.borderColor = '#16a34a'}
+                  onBlur={e => e.currentTarget.style.borderColor = '#cbd5e1'}
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+                <button
+                  onClick={handleScheduleCall}
+                  disabled={isBooking || (!scheduleDate && !selectedSlot)}
+                  style={{
+                    padding: '14px', background: '#16a34a', color: '#fff', border: 'none',
+                    borderRadius: 12, fontWeight: 800, fontSize: '0.95rem',
+                    cursor: (isBooking || (!scheduleDate && !selectedSlot)) ? 'not-allowed' : 'pointer',
+                    transition: 'background 0.2s', boxShadow: '0 4px 12px rgba(22,163,74,0.2)'
+                  }}
+                  onMouseEnter={e => { if (!isBooking && (scheduleDate || selectedSlot)) e.currentTarget.style.background = '#15803d'; }}
+                  onMouseLeave={e => { if (!isBooking && (scheduleDate || selectedSlot)) e.currentTarget.style.background = '#16a34a'; }}
+                >
+                  {isBooking ? 'Booking appointment...' : 'Confirm Appointment'}
+                </button>
+
+                <button
+                  onClick={() => { setSchedulingFor(null); setScheduleDate(''); setSelectedSlot(null); setPatientNotes(''); }}
+                  style={{
+                    padding: '12px', background: '#f1f5f9', border: 'none', borderRadius: 12,
+                    fontWeight: 700, fontSize: '0.9rem', color: '#475569', cursor: 'pointer', transition: 'background 0.2s'
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+                  onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div>
         <h1 style={{ fontSize: '1.8rem', fontWeight: 800, letterSpacing: '-0.03em', marginBottom: 6, color: '#000000' }}>
@@ -512,127 +593,142 @@ import { API_BASE_URL as API_URL } from '../config/api';
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: 20 }}>
           {filteredDoctors.map(doctor => {
             const isBusy = busyDoctorIds.has(doctor.userId);
+            const isOnline = onlineDoctorIds.has(doctor.userId);
 
             return (
-              <div key={doctor.id} className="hover-lift" style={{
+              <div key={doctor.id} style={{
                 display: 'flex', flexDirection: 'column',
-                background: '#fff', borderRadius: 28, overflow: 'hidden',
-                border: '1px solid #e2e8f0', boxShadow: '0 12px 32px -12px rgba(0,0,0,0.08)',
+                background: '#fff', borderRadius: 20, overflow: 'hidden',
+                border: '1.5px solid #e2e8f0',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
                 transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                 position: 'relative'
-              }}>
-                {onlineDoctorIds.has(doctor.userId) && (
-                  <div className="pulse" style={{ position: 'absolute', top: 20, right: 20, zIndex: 10, background: '#22c55e', color: '#fff', fontSize: '0.7rem', fontWeight: 900, padding: '4px 10px', borderRadius: 20, boxShadow: '0 4px 10px rgba(34,197,94,0.3)' }}>ONLINE</div>
-                )}
-                {/* Header Section */}
-                <div style={{ padding: '28px 24px 20px', position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 100, background: 'linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%)', zIndex: 0, borderBottom: '1px solid #f1f5f9' }} />
-                  
-                  <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 16 }}>
-                    
-                    <div style={{ position: 'relative' }}>
-                      <div style={{
-                        width: 90, height: 90, borderRadius: '50%', background: '#fff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: '#16a34a', fontWeight: 900, fontSize: '2.5rem',
-                        boxShadow: '0 12px 28px -6px rgba(22,163,74,0.2)',
-                        border: '4px solid #fff', overflow: 'hidden'
-                      }}>
-                        {doctor?.profilePicture ? (
-                          <img src={doctor.profilePicture} alt={doctor.firstName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          doctor?.firstName?.charAt(0) || 'D'
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 4 }}>
-                        <h3 style={{ margin: 0, fontSize: '1.35rem', color: '#000000', fontWeight: 900, letterSpacing: '-0.02em' }}>
-                          {`${doctor.firstName} ${doctor.lastName}`.toLowerCase().startsWith('dr.') 
-                            ? `${doctor.firstName} ${doctor.lastName}` 
-                            : `Dr. ${doctor.firstName} ${doctor.lastName}`}
-                        </h3>
-                        {doctor.isVerified && <ShieldCheck size={20} color="#3b82f6" fill="#eff6ff" />}
-                      </div>
-                      <p style={{ margin: 0, color: '#16a34a', fontWeight: 700, fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                        <Stethoscope size={16} /> {doctor.specialization || 'General Practitioner'}
-                      </p>
-                    </div>
-
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-                      <span style={{ padding: '6px 14px', background: '#eff6ff', color: '#1d4ed8', borderRadius: 99, fontSize: '0.8rem', fontWeight: 800, border: '1px solid #bfdbfe' }}>
-                        {doctor.consultationHours || 'Mon-Fri, 9AM-5PM'}
-                      </span>
-                    </div>
-
-                  </div>
-                </div>
-
-                {/* Info Grid Section */}
-                <div style={{ padding: '0 24px 24px', display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
-                  {doctor.experience && (
-                    <span style={{ padding: '8px 12px', background: '#f8fafc', color: '#000000', borderRadius: 12, fontSize: '0.8rem', fontWeight: 600, border: '1px solid #e2e8f0' }}>
-                      {doctor.experience} Exp
-                    </span>
-                  )}
-                </div>
-
-                {/* Actions Section */}
-                <div style={{ background: '#f8fafc', padding: '24px', display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid #f1f5f9', marginTop: 'auto' }}>
-                  <button 
-                    onClick={() => setSchedulingFor(doctor)}
-                    style={{ width: '100%', padding: '14px', borderRadius: 16, fontWeight: 800, fontSize: '0.95rem', border: '1.5px solid #cbd5e1', background: '#fff', color: '#000000', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
-                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
-                  >
-                    Schedule Call
-                  </button>
-                  
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    <button 
-                      onClick={() => handleCallDoctor(doctor)}
-                      disabled={callingDoctorId === doctor.id || isBusy}
-                      style={{
-                        flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                        padding: '14px', borderRadius: 16, fontWeight: 800, fontSize: '0.95rem',
-                        background: (callingDoctorId === doctor.id || isBusy) ? '#94a3b8' : 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', 
-                        color: '#fff', border: 'none', cursor: (callingDoctorId === doctor.id || isBusy) ? 'not-allowed' : 'pointer',
-                        transition: 'all 0.2s', boxShadow: (callingDoctorId === doctor.id || isBusy) ? 'none' : '0 10px 24px -6px rgba(22,163,74,0.4)'
-                      }}
-                      onMouseEnter={e => { if(!callingDoctorId && !isBusy) e.currentTarget.style.transform = 'translateY(-2px)'}}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
-                    >
-                      {callingDoctorId === doctor.id ? (
-                        <><Loader2 size={18} style={{ animation: 'spin 2s linear infinite' }} /> Ringing...</>
-                      ) : isBusy ? (
-                        <>Busy</>
+              }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = '#bbf7d0'; e.currentTarget.style.boxShadow = '0 12px 32px -8px rgba(22,163,74,0.12)'; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.04)'; }}
+              >
+                {/* Card Body - Horizontal Layout */}
+                <div style={{ padding: '24px', display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+                  {/* Avatar */}
+                  <div style={{ position: 'relative', flexShrink: 0 }}>
+                    <div style={{
+                      width: 72, height: 72, borderRadius: 18, background: 'linear-gradient(135deg, #f0fdf4, #dcfce7)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: '#16a34a', fontWeight: 900, fontSize: '1.8rem',
+                      overflow: 'hidden', border: '2px solid #e2e8f0'
+                    }}>
+                      {doctor?.profilePicture ? (
+                        <img src={doctor.profilePicture} alt={doctor.firstName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
-                        <><Video size={18} /> Consult Now</>
+                        doctor?.firstName?.charAt(0) || 'D'
                       )}
-                    </button>
-
-                    {doctor.whatsappNumber && (
-                      <a 
-                        href={`https://wa.me/${doctor.whatsappNumber.replace(/\D/g, '')}`} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        title="Chat on WhatsApp"
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 52, height: 52, borderRadius: 16, background: '#25D366', color: '#fff',
-                          boxShadow: '0 10px 24px -6px rgba(37, 211, 102, 0.4)', transition: 'transform 0.2s', flexShrink: 0
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05) translateY(-2px)'}
-                        onMouseLeave={e => e.currentTarget.style.transform = 'scale(1) translateY(0)'}
-                      >
-                        <MessageCircle fill="currentColor" size={24} />
-                      </a>
+                    </div>
+                    {/* Online dot */}
+                    {isOnline && (
+                      <div style={{
+                        position: 'absolute', bottom: -2, right: -2,
+                        width: 16, height: 16, borderRadius: '50%',
+                        background: '#22c55e', border: '3px solid #fff',
+                        boxShadow: '0 0 0 2px rgba(34,197,94,0.3)'
+                      }} />
                     )}
                   </div>
+
+                  {/* Info */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a', fontWeight: 800, letterSpacing: '-0.02em' }}>
+                        {`${doctor.firstName} ${doctor.lastName}`.toLowerCase().startsWith('dr.')
+                          ? `${doctor.firstName} ${doctor.lastName}`
+                          : `Dr. ${doctor.firstName} ${doctor.lastName}`}
+                      </h3>
+                      {doctor.isVerified && <ShieldCheck size={16} color="#3b82f6" fill="#eff6ff" />}
+                    </div>
+                    <p style={{ margin: '0 0 10px', color: '#16a34a', fontWeight: 700, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Stethoscope size={14} /> {doctor.specialization || 'General Practitioner'}
+                    </p>
+
+                    {/* Chip row */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {isOnline && (
+                        <span style={{ padding: '3px 10px', background: '#dcfce7', color: '#15803d', borderRadius: 99, fontSize: '0.72rem', fontWeight: 800, border: '1px solid #bbf7d0' }}>
+                          ● Online
+                        </span>
+                      )}
+                      {isBusy && (
+                        <span style={{ padding: '3px 10px', background: '#fef3c7', color: '#92400e', borderRadius: 99, fontSize: '0.72rem', fontWeight: 800, border: '1px solid #fde68a' }}>
+                          In Consultation
+                        </span>
+                      )}
+                      <span style={{ padding: '3px 10px', background: '#f1f5f9', color: '#475569', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, border: '1px solid #e2e8f0' }}>
+                        {doctor.consultationHours || 'Mon-Fri, 9AM-5PM'}
+                      </span>
+                      {doctor.experience && (
+                        <span style={{ padding: '3px 10px', background: '#f1f5f9', color: '#475569', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, border: '1px solid #e2e8f0' }}>
+                          {doctor.experience}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions Row */}
+                <div style={{ padding: '0 24px 20px', display: 'flex', gap: 10 }}>
+                  <button
+                    onClick={() => setSchedulingFor(doctor)}
+                    style={{
+                      flex: 1, padding: '12px 16px', borderRadius: 12, fontWeight: 700, fontSize: '0.88rem',
+                      border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', cursor: 'pointer',
+                      transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = '#16a34a'; e.currentTarget.style.color = '#16a34a'; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.color = '#0f172a'; }}
+                  >
+                    <Calendar size={15} /> Schedule
+                  </button>
+
+                  <button
+                    onClick={() => handleCallDoctor(doctor)}
+                    disabled={callingDoctorId === doctor.id || isBusy}
+                    style={{
+                      flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                      padding: '12px 16px', borderRadius: 12, fontWeight: 700, fontSize: '0.88rem',
+                      background: (callingDoctorId === doctor.id || isBusy) ? '#94a3b8' : '#16a34a',
+                      color: '#fff', border: 'none',
+                      cursor: (callingDoctorId === doctor.id || isBusy) ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                      boxShadow: (callingDoctorId === doctor.id || isBusy) ? 'none' : '0 4px 14px -4px rgba(22,163,74,0.4)'
+                    }}
+                    onMouseEnter={e => { if (!callingDoctorId && !isBusy) e.currentTarget.style.background = '#15803d'; }}
+                    onMouseLeave={e => { if (!callingDoctorId && !isBusy) e.currentTarget.style.background = '#16a34a'; }}
+                  >
+                    {callingDoctorId === doctor.id ? (
+                      <><Loader2 size={15} style={{ animation: 'spin 2s linear infinite' }} /> Ringing...</>
+                    ) : isBusy ? 'Busy' : (
+                      <><Video size={15} /> Consult Now</>
+                    )}
+                  </button>
+
+                  {doctor.whatsappNumber && (
+                    <a
+                      href={`https://wa.me/${doctor.whatsappNumber.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Chat on WhatsApp"
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        width: 44, height: 44, borderRadius: 12, background: '#25D366', color: '#fff',
+                        transition: 'all 0.2s', flexShrink: 0
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    >
+                      <MessageCircle fill="currentColor" size={20} />
+                    </a>
+                  )}
                 </div>
               </div>
             );

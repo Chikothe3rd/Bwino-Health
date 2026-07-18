@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, API_BASE_URL } from '../context/AuthContext';
 import { Logo } from '../components/Logo';
 import { Mail, Lock, Eye, EyeOff, Heart, Activity, Pill, Brain, Stethoscope } from 'lucide-react';
 import { motion, Variants } from 'framer-motion';
@@ -14,9 +14,16 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Password reset states
+  const [isResetMode, setIsResetMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
     setLoading(true);
 
     try {
@@ -24,6 +31,44 @@ export default function Login() {
       navigate('/');
     } catch (err: any) {
       setError(err.message || 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+
+    if (newPassword.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/admin-reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Password reset failed.');
+      }
+      setSuccessMsg('Admin password reset successfully! You can now sign in.');
+      setIsResetMode(false);
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: any) {
+      setError(err.message || 'Reset failed.');
     } finally {
       setLoading(false);
     }
@@ -105,71 +150,151 @@ export default function Login() {
           Sign in to Bwino Health Admin Portal
         </motion.p>
 
+        {successMsg && <motion.div className="login-success" variants={itemVariants} style={{ background: 'var(--success-bg)', color: 'var(--success)', padding: '12px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16, fontWeight: 600 }}>{successMsg}</motion.div>}
         {error && <motion.div className="login-error" variants={itemVariants}>{error}</motion.div>}
 
-        <form onSubmit={handleSubmit}>
-          <motion.div className="input-group" variants={itemVariants}>
-            <label htmlFor="admin-email">Email Address</label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={16} style={{
-                position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-              }} />
-              <input
-                id="admin-email"
-                className="input"
-                type="email"
-                placeholder="Enter your email address"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                style={{ paddingLeft: 38 }}
-              />
-            </div>
-          </motion.div>
+        {!isResetMode ? (
+          <form onSubmit={handleSubmit}>
+            <motion.div className="input-group" variants={itemVariants}>
+              <label htmlFor="admin-email">Email Address</label>
+              <div style={{ position: 'relative' }}>
+                <Mail size={16} style={{
+                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }} />
+                <input
+                  id="admin-email"
+                  className="input"
+                  type="email"
+                  placeholder="Enter your email address"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  style={{ paddingLeft: 38 }}
+                />
+              </div>
+            </motion.div>
 
-          <motion.div className="input-group" variants={itemVariants}>
-            <label htmlFor="admin-password">Password</label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={16} style={{
-                position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-              }} />
-              <input
-                id="admin-password"
-                className="input"
-                type={showPass ? 'text' : 'password'}
-                placeholder="Enter your password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                style={{ paddingLeft: 38, paddingRight: 42 }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass(!showPass)}
-                style={{
-                  position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--text-muted)', padding: 4,
-                }}
-              >
-                {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+            <motion.div className="input-group" variants={itemVariants}>
+              <label htmlFor="admin-password">Password</label>
+              <div style={{ position: 'relative' }}>
+                <Lock size={16} style={{
+                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }} />
+                <input
+                  id="admin-password"
+                  className="input"
+                  type={showPass ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  required
+                  style={{ paddingLeft: 38, paddingRight: 42 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  style={{
+                    position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    color: 'var(--text-muted)', padding: 4,
+                  }}
+                >
+                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </motion.div>
+
+            <motion.div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: 16 }} variants={itemVariants}>
+              <button type="button" onClick={() => { setIsResetMode(true); setError(''); setSuccessMsg(''); }} style={{ fontSize: 12, color: 'var(--text-accent)', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}>
+                Reset Admin Password?
               </button>
-            </div>
-          </motion.div>
+            </motion.div>
 
-          <motion.button className="btn btn-primary" type="submit" disabled={loading} variants={itemVariants}>
-            {loading ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
-                Signing in...
-              </span>
-            ) : (
-              'Sign In'
-            )}
-          </motion.button>
-        </form>
+            <motion.button className="btn btn-primary" type="submit" disabled={loading} variants={itemVariants}>
+              {loading ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                  Signing in...
+                </span>
+              ) : (
+                'Sign In'
+              )}
+            </motion.button>
+          </form>
+        ) : (
+          <form onSubmit={handleResetSubmit}>
+            <motion.div className="input-group" variants={itemVariants}>
+              <label htmlFor="admin-reset-email">Admin Email Address</label>
+              <div style={{ position: 'relative' }}>
+                <Mail size={16} style={{
+                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }} />
+                <input
+                  id="admin-reset-email"
+                  className="input"
+                  type="email"
+                  placeholder="Enter admin email address"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  style={{ paddingLeft: 38 }}
+                />
+              </div>
+            </motion.div>
+
+            <motion.div className="input-group" variants={itemVariants}>
+              <label htmlFor="new-password">New Password (min 6 chars)</label>
+              <div style={{ position: 'relative' }}>
+                <Lock size={16} style={{
+                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }} />
+                <input
+                  id="new-password"
+                  className="input"
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  required
+                  style={{ paddingLeft: 38 }}
+                />
+              </div>
+            </motion.div>
+
+            <motion.div className="input-group" variants={itemVariants}>
+              <label htmlFor="confirm-password">Confirm New Password</label>
+              <div style={{ position: 'relative' }}>
+                <Lock size={16} style={{
+                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }} />
+                <input
+                  id="confirm-password"
+                  className="input"
+                  type="password"
+                  placeholder="Confirm new password"
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  required
+                  style={{ paddingLeft: 38 }}
+                />
+              </div>
+            </motion.div>
+
+            <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
+              <motion.button className="btn btn-outline" type="button" onClick={() => setIsResetMode(false)} style={{ flex: 1 }} variants={itemVariants}>
+                Cancel
+              </motion.button>
+              <motion.button className="btn btn-primary" type="submit" disabled={loading} style={{ flex: 2 }} variants={itemVariants}>
+                {loading ? 'Resetting...' : 'Reset Password'}
+              </motion.button>
+            </div>
+          </form>
+        )}
 
         <motion.p style={{ marginTop: 24, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }} variants={itemVariants}>
           This portal is restricted to authorized administrators only.
