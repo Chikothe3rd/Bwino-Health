@@ -6,7 +6,8 @@ import {
   ClipboardList, Stethoscope, Activity, 
   Heart, Droplets, Scale, Thermometer, History, User, 
   ShoppingBag, Shield, Zap, Calendar, LogOut, Bell,
-  TrendingUp, FileText, PackageCheck, RefreshCw, Settings, Star
+  TrendingUp, FileText, PackageCheck, RefreshCw, Settings, Star,
+  ArrowRight
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import OrderReceipt from '../components/OrderReceipt';
@@ -76,24 +77,68 @@ const MetricCard: React.FC<MetricCardProps> = ({ type, icon: Icon, color, value,
   </motion.div>
 );
 
-const QuickActionButton: React.FC<QuickActionButtonProps> = ({ onClick, icon: Icon, label, subtitle, gradient }) => (
-  <motion.button
-    onClick={onClick}
-    className="action-card-modern"
-    whileHover={{ y: -4, scale: 1.02 }}
-    whileTap={{ scale: 0.97 }}
-    transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-  >
-    <div className="action-card-icon" style={{ background: gradient || 'linear-gradient(135deg, #16a34a, #15803d)' }}>
-      <Icon size={22} strokeWidth={2.2} />
-    </div>
-    <div className="action-card-text">
-      <span className="action-card-label">{label}</span>
-      {subtitle && <span className="action-card-subtitle">{subtitle}</span>}
-    </div>
-    <div className="action-card-arrow">→</div>
-  </motion.button>
-);
+const getCardTheme = (label: string) => {
+  switch (label) {
+    case 'Talk to Expert AI':
+      return {
+        accent: '#0d9488',
+        bgLight: '#f0fdfa',
+        border: 'rgba(13, 148, 136, 0.18)',
+        shadow: 'rgba(13, 148, 136, 0.12)'
+      };
+    case 'Log All Vitals':
+      return {
+        accent: '#2563eb',
+        bgLight: '#eff6ff',
+        border: 'rgba(37, 99, 235, 0.18)',
+        shadow: 'rgba(37, 99, 235, 0.12)'
+      };
+    case 'Talk to Doctor':
+      return {
+        accent: '#ea580c',
+        bgLight: '#fff7ed',
+        border: 'rgba(234, 88, 12, 0.18)',
+        shadow: 'rgba(234, 88, 12, 0.12)'
+      };
+    case 'Health Vault':
+    default:
+      return {
+        accent: '#8b5cf6',
+        bgLight: '#f5f3ff',
+        border: 'rgba(139, 92, 246, 0.18)',
+        shadow: 'rgba(139, 92, 246, 0.12)'
+      };
+  }
+};
+
+const QuickActionButton: React.FC<QuickActionButtonProps> = ({ onClick, icon: Icon, label, subtitle }) => {
+  const theme = getCardTheme(label);
+  return (
+    <button
+      onClick={onClick}
+      className="action-card-modern"
+      style={{
+        '--accent-color': theme.accent,
+        '--bg-light': theme.bgLight,
+        '--border-light': theme.border,
+        '--shadow-color': theme.shadow
+      } as React.CSSProperties}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+        <div className="action-card-icon-wrapper">
+          <Icon size={22} strokeWidth={2.2} />
+        </div>
+        <div className="action-card-arrow-wrapper">
+          <ArrowRight size={18} strokeWidth={2.5} />
+        </div>
+      </div>
+      <div className="action-card-body">
+        <h4 className="action-card-title">{label}</h4>
+        {subtitle && <p className="action-card-desc">{subtitle}</p>}
+      </div>
+    </button>
+  );
+};
 
 const SideCard: React.FC<SideCardProps> = ({ title, children }) => (
   <div className="side-card">
@@ -660,7 +705,7 @@ const Dashboard: React.FC = () => {
       <section className="primary-actions-grid">
         <QuickActionButton onClick={() => navigate('/chat')} icon={Zap} label="Talk to Expert AI" subtitle="Get instant medical guidance" gradient="linear-gradient(135deg, #16a34a, #0d9488)" />
         <QuickActionButton onClick={() => navigate('/data-collection')} icon={ClipboardList} label="Log All Vitals" subtitle="Track your health metrics" gradient="linear-gradient(135deg, #3b82f6, #6366f1)" />
-        <QuickActionButton onClick={() => navigate('/doctors')} icon={Stethoscope} label="Talk to Doctor" subtitle="Book or call a specialist" gradient="linear-gradient(135deg, #f97316, #ef4444)" />
+        <QuickActionButton onClick={() => navigate('/consultations')} icon={Stethoscope} label="Talk to Doctor" subtitle="Book or call a specialist" gradient="linear-gradient(135deg, #f97316, #ef4444)" />
         <QuickActionButton onClick={() => navigate('/health-vault')} icon={Shield} label="Health Vault" subtitle="View secure health records" gradient="linear-gradient(135deg, #8b5cf6, #a855f7)" />
       </section>
 
@@ -964,7 +1009,7 @@ const Dashboard: React.FC = () => {
             ) : (
               <p className="empty-msg">No scheduled consultations.</p>
             )}
-            <button className="btn-inline-primary" onClick={() => navigate('/doctors')}>
+            <button className="btn-inline-primary" onClick={() => navigate('/consultations')}>
               <Calendar size={14} />
               <span>Schedule Visit</span>
             </button>
@@ -1185,78 +1230,101 @@ const Dashboard: React.FC = () => {
         .action-card-modern {
           position: relative;
           display: flex;
-          align-items: center;
-          gap: 14px;
-          padding: 20px 18px;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: space-between;
+          padding: 24px;
           background: #ffffff;
-          border: 1.5px solid #e2e8f0;
-          border-radius: 20px;
+          border: 1.5px solid var(--border-light);
+          border-radius: 24px;
           cursor: pointer;
-          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
           text-align: left;
+          min-height: 180px;
+          width: 100%;
+          box-sizing: border-box;
           overflow: hidden;
+          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
         }
         .action-card-modern::before {
           content: '';
           position: absolute;
-          inset: 0;
-          border-radius: 20px;
-          background: linear-gradient(135deg, rgba(22, 163, 74, 0.03) 0%, rgba(255,255,255,0) 60%);
-          opacity: 0;
-          transition: opacity 0.3s;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 80px;
+          background: linear-gradient(180deg, var(--bg-light) 0%, rgba(255, 255, 255, 0) 100%);
+          opacity: 0.6;
+          pointer-events: none;
+          transition: opacity 0.3s ease;
         }
         .action-card-modern:hover {
-          border-color: #bbf7d0;
-          box-shadow: 0 12px 32px -8px rgba(22, 163, 74, 0.15), 0 4px 8px rgba(0,0,0,0.04);
+          transform: translateY(-5px);
+          box-shadow: 0 20px 32px -8px var(--shadow-color), 0 4px 12px rgba(0, 0, 0, 0.02);
+          border-color: var(--accent-color);
         }
-        .action-card-modern:hover::before { opacity: 1; }
+        .action-card-modern:active {
+          transform: translateY(-2px) scale(0.985);
+          box-shadow: 0 10px 20px -6px var(--shadow-color);
+        }
         .action-card-modern:focus-visible {
-          outline: 3px solid rgba(22, 163, 74, 0.28);
+          outline: 3px solid var(--accent-color);
           outline-offset: 2px;
         }
 
-        .action-card-icon {
-          width: 48px;
-          height: 48px;
+        .action-card-icon-wrapper {
+          width: 46px;
+          height: 46px;
           border-radius: 14px;
+          background: var(--bg-light);
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #fff;
-          flex-shrink: 0;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+          color: var(--accent-color);
+          border: 1px solid var(--border-light);
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.01);
+          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          z-index: 1;
+        }
+        .action-card-modern:hover .action-card-icon-wrapper {
+          transform: scale(1.06);
         }
 
-        .action-card-text {
+        .action-card-arrow-wrapper {
+          color: #94a3b8;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+          z-index: 1;
+        }
+        .action-card-modern:hover .action-card-arrow-wrapper {
+          transform: translateX(4px);
+          color: var(--accent-color);
+        }
+
+        .action-card-body {
+          margin-top: 24px;
+          z-index: 1;
           display: flex;
           flex-direction: column;
-          gap: 2px;
-          flex: 1;
-          min-width: 0;
+          gap: 6px;
+          width: 100%;
         }
-        .action-card-label {
-          font-size: 0.92rem;
+        .action-card-title {
+          margin: 0;
+          font-size: 1rem;
           font-weight: 800;
           color: #0f172a;
+          letter-spacing: -0.01em;
           line-height: 1.2;
         }
-        .action-card-subtitle {
-          font-size: 0.75rem;
-          font-weight: 600;
+        .action-card-desc {
+          margin: 0;
+          font-size: 0.8rem;
+          font-weight: 550;
           color: #64748b;
-          line-height: 1.3;
-        }
-        .action-card-arrow {
-          font-size: 1.1rem;
-          color: #cbd5e1;
-          font-weight: 700;
-          transition: transform 0.2s, color 0.2s;
-          flex-shrink: 0;
-        }
-        .action-card-modern:hover .action-card-arrow {
-          transform: translateX(3px);
-          color: #16a34a;
+          line-height: 1.4;
         }
 
         .patient-snapshot-grid {
@@ -1425,8 +1493,8 @@ const Dashboard: React.FC = () => {
           .header-actions { width: 100%; justify-content: stretch; }
           .header-actions .btn-soft { flex: 1; min-width: 0; }
           .primary-actions-grid { grid-template-columns: 1fr; }
-          .action-card-modern { padding: 16px 14px; }
-          .action-card-icon { width: 42px; height: 42px; border-radius: 12px; }
+          .action-card-modern { padding: 18px 16px; min-height: 160px; }
+          .action-card-icon-wrapper { width: 40px; height: 40px; border-radius: 12px; }
           .button-row { grid-template-columns: 1fr; }
         }
       `}</style>

@@ -9,7 +9,7 @@
  *  PRIVATE — only authenticated users
  *            → unauthenticated users redirected to /login
  */
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import Layout from './components/Layout';
 import { ProtectedRoute, GuestRoute } from './components/ProtectedRoute';
@@ -56,6 +56,7 @@ function AnimatedRoutes() {
           {/* ─ Private ─ (require authentication) */}
           <Route element={<ProtectedRoute />}>
             <Route path="/consultations"    element={<Doctors />} />
+            <Route path="/doctors"          element={<Navigate to="/consultations" replace />} />
             <Route path="/pharmacies"       element={<PharmacyFinder />} />
             <Route path="/profile"          element={<Dashboard />} />
             <Route path="/video/:roomId"    element={<VideoCall />} />
