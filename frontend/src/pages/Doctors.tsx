@@ -8,7 +8,58 @@ import { API_BASE_URL as API_URL } from '../config/api';
 
 
   
-  const Doctors: React.FC = () => {
+const formatConsultationHours = (rawHours: string | null | undefined): string => {
+  if (!rawHours) return 'Mon-Fri, 9AM-5PM';
+  if (!rawHours.trim().startsWith('{')) return rawHours;
+  try {
+    const hoursObj = JSON.parse(rawHours);
+    const dayMap: { [key: string]: string } = {
+      mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'
+    };
+    const daysOrder = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    const activeDays = daysOrder
+      .map(day => ({ day, config: hoursObj[day] }))
+      .filter(item => item.config && item.config.active);
+
+    if (activeDays.length === 0) return 'No hours set';
+
+    const firstTime = `${activeDays[0].config.start}-${activeDays[0].config.end}`;
+    const allSameTime = activeDays.every(
+      item => `${item.config.start}-${item.config.end}` === firstTime
+    );
+
+    const start = activeDays[0].config.start;
+    const end = activeDays[0].config.end;
+
+    if (allSameTime) {
+      const activeIndices = activeDays.map(item => daysOrder.indexOf(item.day));
+      const isConsecutive = activeIndices.every((val, i) => i === 0 || val === activeIndices[i - 1] + 1);
+
+      if (isConsecutive && activeDays.length > 1) {
+        const startDay = dayMap[activeDays[0].day];
+        const endDay = dayMap[activeDays[activeDays.length - 1].day];
+        return `${startDay}-${endDay}: ${start} - ${end}`;
+      } else {
+        const dayNames = activeDays.map(item => dayMap[item.day]).join(', ');
+        return `${dayNames}: ${start} - ${end}`;
+      }
+    }
+
+    const daySummaries = activeDays.map(item => {
+      return `${dayMap[item.day]}: ${item.config.start}-${item.config.end}`;
+    });
+    if (daySummaries.length > 2) {
+      const startDay = dayMap[activeDays[0].day];
+      const endDay = dayMap[activeDays[activeDays.length - 1].day];
+      return `${startDay}-${endDay} (Varies)`;
+    }
+    return daySummaries.join(', ');
+  } catch (e) {
+    return rawHours;
+  }
+};
+
+const Doctors: React.FC = () => {
     const [query, setQuery] = useState('');
     const [specialization, setSpecialization] = useState('All Specializations');
     const [doctors, setDoctors] = useState<any[]>([]);
@@ -664,7 +715,7 @@ import { API_BASE_URL as API_URL } from '../config/api';
                         </span>
                       )}
                       <span style={{ padding: '3px 10px', background: '#f1f5f9', color: '#475569', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, border: '1px solid #e2e8f0' }}>
-                        {doctor.consultationHours || 'Mon-Fri, 9AM-5PM'}
+                        {formatConsultationHours(doctor.consultationHours)}
                       </span>
                       {doctor.experience && (
                         <span style={{ padding: '3px 10px', background: '#f1f5f9', color: '#475569', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, border: '1px solid #e2e8f0' }}>

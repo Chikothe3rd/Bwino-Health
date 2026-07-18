@@ -86,7 +86,9 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
     }
 
     if (roomId) {
-      this.server.to(roomId).emit('user-disconnected', client.id);
+      if (this.server) {
+        this.server.to(roomId).emit('user-disconnected', client.id);
+      }
       this.connectedUsers.delete(client.id);
     }
   }
@@ -107,7 +109,9 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
       client.join(userId);
       
       if (role === 'DOCTOR') {
-        this.server.emit('doctor-online', userId);
+        if (this.server) {
+          this.server.emit('doctor-online', userId);
+        }
         console.log(`Doctor ${userId} is online`);
       }
       
@@ -337,8 +341,12 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
   notifyDoctorOfMetricUpdate(doctorUserId: string, data: { patientName: string; type: string }) {
     const socketId = this.userToSocket.get(doctorUserId);
     if (socketId) {
-      this.server.to(doctorUserId).emit('patient-update', data);
-      console.log(`Real-time update sent to Doctor ${doctorUserId} for patient ${data.patientName}`);
+      if (this.server) {
+        this.server.to(doctorUserId).emit('patient-update', data);
+        console.log(`Real-time update sent to Doctor ${doctorUserId} for patient ${data.patientName}`);
+      } else {
+        console.warn(`Cannot emit metric update to doctor ${doctorUserId} because server is undefined.`);
+      }
     }
   }
 
@@ -346,20 +354,32 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
     // In a real app, we'd use a 'doctors' room.
     // For now, we'll emit to everyone and let the frontend filter, 
     // OR just emit to the entire server if we know only doctors are listening to this event.
-    this.server.emit(event, data);
-    console.log(`Broadcasted ${event} to all users (Demo Mode)`);
+    if (this.server) {
+      this.server.emit(event, data);
+      console.log(`Broadcasted ${event} to all users (Demo Mode)`);
+    } else {
+      console.warn(`Cannot broadcast event ${event} to doctors because server is undefined.`);
+    }
   }
 
   emitToUser(userId: string, event: string, data: any) {
     const socketId = this.userToSocket.get(userId);
     if (socketId) {
-      this.server.to(userId).emit(event, data);
-      console.log(`Emitted ${event} to user ${userId}`);
+      if (this.server) {
+        this.server.to(userId).emit(event, data);
+        console.log(`Emitted ${event} to user ${userId}`);
+      } else {
+        console.warn(`Cannot emit event ${event} to user ${userId} because server is undefined.`);
+      }
     }
   }
 
   broadcast(event: string, data: any) {
-    this.server.emit(event, data);
-    console.log(`Broadcasted ${event}`);
+    if (this.server) {
+      this.server.emit(event, data);
+      console.log(`Broadcasted ${event}`);
+    } else {
+      console.warn(`Cannot broadcast event ${event} because server is undefined.`);
+    }
   }
 }

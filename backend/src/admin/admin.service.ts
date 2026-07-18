@@ -25,7 +25,7 @@ export class AdminService {
       this.prisma.user.count(),
       this.prisma.user.groupBy({ by: ['role'], _count: true }),
       this.prisma.consultation.count(),
-      this.prisma.consultation.count({ where: { status: 'IN_PROGRESS' } }),
+      this.prisma.consultation.count({ where: { status: 'ACCEPTED' } }),
       this.prisma.order.count(),
       this.prisma.aILog.count(),
       this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),

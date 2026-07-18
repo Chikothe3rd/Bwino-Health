@@ -40,6 +40,7 @@ export default function Appointments() {
       CONFIRMED: 'badge-green',
       COMPLETED: 'badge-gray',
       CANCELLED: 'badge-red',
+      ACCEPTED: 'badge-yellow',
     };
     return <span className={`badge ${map[status] || 'badge-gray'}`}>{status}</span>;
   };

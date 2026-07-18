@@ -28,7 +28,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       
       // Track presence
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
-      if (user?.role === 'DOCTOR') {
+      if (user?.role === 'DOCTOR' && this.server) {
         this.server.emit('doctor-online', userId);
       }
       
@@ -43,7 +43,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
         
         // Track presence
         const user = await this.prisma.user.findUnique({ where: { id: userId } });
-        if (user?.role === 'DOCTOR') {
+        if (user?.role === 'DOCTOR' && this.server) {
           this.server.emit('doctor-offline', userId);
         }
         
@@ -79,7 +79,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
 
     // 2. Emit real-time if user is online
     const socketId = this.userSockets.get(userId);
-    if (socketId) {
+    if (socketId && this.server) {
       this.server.to(socketId).emit('new-notification', notification);
     }
 

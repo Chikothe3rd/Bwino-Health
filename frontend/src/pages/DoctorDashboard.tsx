@@ -6,16 +6,36 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { io, Socket } from 'socket.io-client';
+import { motion } from 'framer-motion';
 import { API_BASE_URL as API_URL } from '../config/api';
 import { useNotifications } from '../context/NotificationContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const Drawer: React.FC<{ isOpen: boolean, onClose: () => void, title: React.ReactNode, children: React.ReactNode, width?: number }> = ({ isOpen, onClose, title, children, width = 500 }) => {
+const Drawer: React.FC<{ isOpen: boolean, onClose: () => void, title: React.ReactNode, children: React.ReactNode, width?: number, centered?: boolean }> = ({ isOpen, onClose, title, children, width = 500, centered = false }) => {
     if (!isOpen) return null;
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', justifyContent: 'flex-end' }}>
+      <div style={{ 
+        position: 'fixed', 
+        inset: 0, 
+        zIndex: 9999, 
+        display: 'flex', 
+        justifyContent: centered ? 'center' : 'flex-end', 
+        alignItems: centered ? 'center' : 'stretch' 
+      }}>
         <div style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,0.3)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
-        <div className="slide-left" style={{ position: 'relative', width: '100%', maxWidth: width, background: '#fff', height: '100%', boxShadow: '-20px 0 50px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column' }}>
+        <div className={centered ? "scale-in" : "slide-left"} style={{ 
+          position: 'relative', 
+          width: centered ? '90%' : '100%', 
+          maxWidth: width, 
+          background: '#fff', 
+          height: centered ? 'auto' : '100%', 
+          maxHeight: centered ? '90vh' : '100%',
+          borderRadius: centered ? '24px' : '0px',
+          boxShadow: centered ? '0 25px 50px -12px rgba(0,0,0,0.25)' : '-20px 0 50px rgba(0,0,0,0.1)', 
+          display: 'flex', 
+          flexDirection: 'column',
+          overflow: 'hidden'
+        }}>
           <div style={{ padding: '24px 32px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: 12 }}>{title}</h3>
             <button onClick={onClose} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', fontWeight: 800, color: '#000000', display: 'grid', placeItems: 'center', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'} onMouseLeave={e => e.currentTarget.style.background = '#f8fafc'}>✕</button>
@@ -24,10 +44,47 @@ const Drawer: React.FC<{ isOpen: boolean, onClose: () => void, title: React.Reac
             {children}
           </div>
         </div>
-        <style>{`.slide-left { animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1); } @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }`}</style>
+        <style>{`
+          .slide-left { animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1); } 
+          @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }
+          .scale-in { animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+          @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        `}</style>
       </div>
     );
   };
+
+const getRiskStyles = (riskLevel: string) => {
+  switch (riskLevel) {
+    case 'CRITICAL':
+      return {
+        borderColor: '#fca5a5',
+        bgColor: 'linear-gradient(135deg, #fffdfd 0%, #fff5f5 100%)',
+        accentColor: '#dc2626',
+        badgeBg: '#fef2f2',
+        badgeColor: '#991b1b',
+        shadow: '0 12px 28px rgba(220, 38, 38, 0.1)'
+      };
+    case 'WARNING':
+      return {
+        borderColor: '#fde68a',
+        bgColor: 'linear-gradient(135deg, #fffbeb 0%, #fffbeb 100%)',
+        accentColor: '#d97706',
+        badgeBg: '#fef9c3',
+        badgeColor: '#854d0e',
+        shadow: '0 12px 28px rgba(217, 119, 6, 0.1)'
+      };
+    default:
+      return {
+        borderColor: '#e2e8f0',
+        bgColor: '#ffffff',
+        accentColor: '#3b82f6',
+        badgeBg: '#eff6ff',
+        badgeColor: '#1d4ed8',
+        shadow: '0 12px 28px rgba(59, 130, 246, 0.05)'
+      };
+  }
+};
 
 const DoctorDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -89,6 +146,7 @@ const DoctorDashboard: React.FC = () => {
   const [isSearchingPatients, setIsSearchingPatients] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
+  const [highlightedAssignmentId, setHighlightedAssignmentId] = useState<string | null>(null);
 
   const fetchData = useCallback(async (silent = false) => {
     if (!user || user.role !== 'DOCTOR') return;
@@ -558,7 +616,7 @@ const DoctorDashboard: React.FC = () => {
       )}
 
 
-      <Drawer isOpen={!!writingNoteFor} onClose={() => setWritingNoteFor(null)} title={`Clinical Notes: ${writingNoteFor?.patientName}`} width={aiDraftContent ? 900 : 500}>
+      <Drawer isOpen={!!writingNoteFor} onClose={() => setWritingNoteFor(null)} title={`Clinical Notes: ${writingNoteFor?.patientName}`} width={aiDraftContent ? 900 : 560} centered={true}>
         <div style={{ display: 'flex', gap: aiDraftContent ? 24 : 0, flexDirection: aiDraftContent ? 'row' : 'column' }}>
           {aiDraftContent && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -573,14 +631,82 @@ const DoctorDashboard: React.FC = () => {
           )}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontWeight: 850, fontSize: '0.85rem', color: '#000000', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>Clinical Note (Editable)</span>
-            <textarea value={noteContent} onChange={e => setNoteContent(e.target.value)} placeholder="Type clinical observations, assessment details, plans..." style={{ width: '100%', height: 260, padding: 20, borderRadius: 16, border: '1.5px solid #e2e8f0', marginBottom: 24, fontSize: '1rem', fontFamily: 'inherit', resize: 'none', outline: 'none' }} />
+            <textarea 
+              value={noteContent} 
+              onChange={e => setNoteContent(e.target.value)} 
+              placeholder="Type clinical observations, assessment details, plans..." 
+              style={{ 
+                width: '100%', 
+                height: 260, 
+                padding: 20, 
+                borderRadius: 16, 
+                border: '1.5px solid #e2e8f0', 
+                marginBottom: 24, 
+                fontSize: '1rem', 
+                fontFamily: 'inherit', 
+                resize: 'none', 
+                outline: 'none',
+                boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)',
+                transition: 'border-color 0.2s, box-shadow 0.2s',
+                color: '#000000'
+              }}
+              onFocus={e => {
+                e.target.style.borderColor = '#4f46e5';
+                e.target.style.boxShadow = '0 0 0 4px rgba(79, 70, 229, 0.1), inset 0 2px 4px rgba(0,0,0,0.02)';
+              }}
+              onBlur={e => {
+                e.target.style.borderColor = '#e2e8f0';
+                e.target.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.02)';
+              }}
+            />
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
           {!aiDraftContent && (
-            <button onClick={handleAutoDraft} disabled={isDraftingNote} style={{ padding: '14px', borderRadius: 14, background: '#4f46e5', color: '#fff', border: 'none', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }} >{isDraftingNote ? <RefreshCw className="spinner" size={18} /> : <Zap size={18} />} Auto-draft with AI</button>
+            <button 
+              onClick={handleAutoDraft} 
+              disabled={isDraftingNote} 
+              style={{ 
+                padding: '14px', 
+                borderRadius: 14, 
+                background: 'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)', 
+                color: '#fff', 
+                border: 'none', 
+                fontWeight: 800, 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center', 
+                gap: 8, 
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(79, 70, 229, 0.2)',
+                transition: 'all 0.2s' 
+              }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              {isDraftingNote ? <RefreshCw className="spinner" size={18} /> : <Zap size={18} />} 
+              Auto-draft with AI
+            </button>
           )}
-          <button onClick={handleAddNote} disabled={isSavingNote || !noteContent.trim()} style={{ padding: '14px', borderRadius: 14, background: '#0f172a', color: '#fff', border: 'none', fontWeight: 800, cursor: (isSavingNote || !noteContent.trim()) ? 'not-allowed' : 'pointer' }}>{isSavingNote ? 'Saving...' : 'Approve and Save Clinical Notes'}</button>
+          <button 
+            onClick={handleAddNote} 
+            disabled={isSavingNote || !noteContent.trim()} 
+            style={{ 
+              padding: '14px', 
+              borderRadius: 14, 
+              background: (isSavingNote || !noteContent.trim()) ? '#94a3b8' : '#0f172a', 
+              color: '#fff', 
+              border: 'none', 
+              fontWeight: 800, 
+              cursor: (isSavingNote || !noteContent.trim()) ? 'not-allowed' : 'pointer',
+              boxShadow: (isSavingNote || !noteContent.trim()) ? 'none' : '0 4px 12px rgba(15, 23, 42, 0.15)',
+              transition: 'all 0.2s'
+            }}
+            onMouseEnter={e => { if (!isSavingNote && noteContent.trim()) e.currentTarget.style.transform = 'translateY(-1px)'; }}
+            onMouseLeave={e => { if (!isSavingNote && noteContent.trim()) e.currentTarget.style.transform = 'translateY(0)'; }}
+          >
+            {isSavingNote ? 'Saving...' : 'Approve and Save Clinical Notes'}
+          </button>
         </div>
       </Drawer>
 
@@ -628,27 +754,160 @@ const DoctorDashboard: React.FC = () => {
         )}
       </Drawer>
 
-      <Drawer isOpen={!!issuingPrescriptionFor} onClose={() => setIssuingPrescriptionFor(null)} title={<><Stethoscope size={20} color="#16a34a" /> E-Prescription</>} width={600}>
+      <Drawer isOpen={!!issuingPrescriptionFor} onClose={() => setIssuingPrescriptionFor(null)} title={<><Stethoscope size={20} color="#16a34a" /> E-Prescription</>} width={620} centered={true}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
           {meds.map((med, idx) => (
-            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', gap: 12, background: '#f8fafc', padding: 16, borderRadius: 16 }}>
-              <input value={med.name} onChange={e => handleMedChange(idx, 'name', e.target.value)} placeholder="Medication" style={{ padding: 10, borderRadius: 8, border: '1px solid #cbd5e1' }} />
-              <input value={med.dosage} onChange={e => handleMedChange(idx, 'dosage', e.target.value)} placeholder="Dosage" style={{ padding: 10, borderRadius: 8, border: '1px solid #cbd5e1' }} />
-              <input value={med.frequency} onChange={e => handleMedChange(idx, 'frequency', e.target.value)} placeholder="Freq" style={{ padding: 10, borderRadius: 8, border: '1px solid #cbd5e1' }} />
-              <input value={med.duration} onChange={e => handleMedChange(idx, 'duration', e.target.value)} placeholder="Dur" style={{ padding: 10, borderRadius: 8, border: '1px solid #cbd5e1' }} />
-              <button onClick={() => handleRemoveMed(idx)} style={{ color: '#ef4444', background: 'none', border: 'none', fontWeight: 800 }}>×</button>
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', gap: 12, background: '#f8fafc', padding: 16, borderRadius: 16, alignItems: 'center' }}>
+              <input 
+                value={med.name} 
+                onChange={e => handleMedChange(idx, 'name', e.target.value)} 
+                placeholder="Medication" 
+                style={{ 
+                  padding: '10px 12px', 
+                  borderRadius: 10, 
+                  border: '1.5px solid #cbd5e1', 
+                  fontSize: '0.9rem', 
+                  outline: 'none', 
+                  transition: 'border-color 0.2s', 
+                  background: '#fff',
+                  color: '#000'
+                }} 
+                onFocus={e => e.target.style.borderColor = '#16a34a'}
+                onBlur={e => e.target.style.borderColor = '#cbd5e1'}
+              />
+              <input 
+                value={med.dosage} 
+                onChange={e => handleMedChange(idx, 'dosage', e.target.value)} 
+                placeholder="Dosage" 
+                style={{ 
+                  padding: '10px 12px', 
+                  borderRadius: 10, 
+                  border: '1.5px solid #cbd5e1', 
+                  fontSize: '0.9rem', 
+                  outline: 'none', 
+                  transition: 'border-color 0.2s', 
+                  background: '#fff',
+                  color: '#000'
+                }} 
+                onFocus={e => e.target.style.borderColor = '#16a34a'}
+                onBlur={e => e.target.style.borderColor = '#cbd5e1'}
+              />
+              <input 
+                value={med.frequency} 
+                onChange={e => handleMedChange(idx, 'frequency', e.target.value)} 
+                placeholder="Freq" 
+                style={{ 
+                  padding: '10px 12px', 
+                  borderRadius: 10, 
+                  border: '1.5px solid #cbd5e1', 
+                  fontSize: '0.9rem', 
+                  outline: 'none', 
+                  transition: 'border-color 0.2s', 
+                  background: '#fff',
+                  color: '#000'
+                }} 
+                onFocus={e => e.target.style.borderColor = '#16a34a'}
+                onBlur={e => e.target.style.borderColor = '#cbd5e1'}
+              />
+              <input 
+                value={med.duration} 
+                onChange={e => handleMedChange(idx, 'duration', e.target.value)} 
+                placeholder="Dur" 
+                style={{ 
+                  padding: '10px 12px', 
+                  borderRadius: 10, 
+                  border: '1.5px solid #cbd5e1', 
+                  fontSize: '0.9rem', 
+                  outline: 'none', 
+                  transition: 'border-color 0.2s', 
+                  background: '#fff',
+                  color: '#000'
+                }} 
+                onFocus={e => e.target.style.borderColor = '#16a34a'}
+                onBlur={e => e.target.style.borderColor = '#cbd5e1'}
+              />
+              <button 
+                onClick={() => handleRemoveMed(idx)} 
+                style={{ 
+                  color: '#ef4444', 
+                  background: '#fee2e2', 
+                  border: 'none', 
+                  fontWeight: 800, 
+                  borderRadius: 8, 
+                  width: 32, 
+                  height: 32, 
+                  display: 'grid', 
+                  placeItems: 'center', 
+                  cursor: 'pointer',
+                  transition: 'background 0.2s'
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = '#fca5a5'}
+                onMouseLeave={e => e.currentTarget.style.background = '#fee2e2'}
+              >
+                ×
+              </button>
             </div>
           ))}
-          <button onClick={handleAddMed} style={{ alignSelf: 'flex-start', padding: '10px 20px', borderRadius: 12 }}>+ Add Med</button>
+          <button 
+            onClick={handleAddMed} 
+            style={{ 
+              alignSelf: 'flex-start', 
+              padding: '10px 20px', 
+              borderRadius: 12, 
+              background: '#eff6ff', 
+              color: '#1d4ed8', 
+              border: 'none', 
+              fontWeight: 700, 
+              cursor: 'pointer', 
+              transition: 'background 0.2s' 
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = '#dbeafe'}
+            onMouseLeave={e => e.currentTarget.style.background = '#eff6ff'}
+          >
+            + Add Med
+          </button>
         </div>
-        <textarea value={prescNotes} onChange={e => setPrescNotes(e.target.value)} placeholder="Instructions..." style={{ width: '100%', height: 100, padding: 16, borderRadius: 16, border: '1.5px solid #e2e8f0', marginBottom: 24 }} />
+        
+        <textarea 
+          value={prescNotes} 
+          onChange={e => setPrescNotes(e.target.value)} 
+          placeholder="Instructions..." 
+          style={{ 
+            width: '100%', 
+            height: 100, 
+            padding: 16, 
+            borderRadius: 16, 
+            border: '1.5px solid #cbd5e1', 
+            marginBottom: 24,
+            outline: 'none',
+            fontSize: '0.95rem',
+            fontFamily: 'inherit',
+            resize: 'none',
+            color: '#000',
+            transition: 'border-color 0.2s'
+          }} 
+          onFocus={e => e.target.style.borderColor = '#16a34a'}
+          onBlur={e => e.target.style.borderColor = '#cbd5e1'}
+        />
         
         <div style={{ marginBottom: 32 }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#000000', marginBottom: 8 }}>Target Pharmacy (Optional)</label>
           <select 
             value={selectedPharmacyId} 
             onChange={e => setSelectedPharmacyId(e.target.value)}
-            style={{ width: '100%', padding: '14px', borderRadius: 14, border: '1.5px solid #e2e8f0', background: '#f8fafc', fontWeight: 600, outline: 'none' }}
+            style={{ 
+              width: '100%', 
+              padding: '14px', 
+              borderRadius: 14, 
+              border: '1.5px solid #cbd5e1', 
+              background: '#fff', 
+              color: '#000',
+              fontWeight: 600, 
+              outline: 'none',
+              transition: 'border-color 0.2s'
+            }}
+            onFocus={e => e.target.style.borderColor = '#16a34a'}
+            onBlur={e => e.target.style.borderColor = '#cbd5e1'}
           >
             <option value="">Broadcast to All Pharmacies</option>
             {pharmacies.map(p => (
@@ -657,7 +916,26 @@ const DoctorDashboard: React.FC = () => {
           </select>
         </div>
 
-        <button onClick={handleIssuePrescription} disabled={isSavingPresc || meds.some(m => !m.name)} style={{ width: '100%', padding: '16px', borderRadius: 16, background: '#16a34a', color: '#fff', border: 'none', fontWeight: 800 }}>{isSavingPresc ? 'Issuing...' : 'Issue Prescription'}</button>
+        <button 
+          onClick={handleIssuePrescription} 
+          disabled={isSavingPresc || meds.some(m => !m.name)} 
+          style={{ 
+            width: '100%', 
+            padding: '16px', 
+            borderRadius: 16, 
+            background: (isSavingPresc || meds.some(m => !m.name)) ? '#cbd5e1' : '#16a34a', 
+            color: '#fff', 
+            border: 'none', 
+            fontWeight: 800, 
+            cursor: (isSavingPresc || meds.some(m => !m.name)) ? 'not-allowed' : 'pointer',
+            boxShadow: (isSavingPresc || meds.some(m => !m.name)) ? 'none' : '0 4px 14px rgba(22, 163, 74, 0.2)',
+            transition: 'all 0.2s'
+          }}
+          onMouseEnter={e => { if (!isSavingPresc && !meds.some(m => !m.name)) e.currentTarget.style.transform = 'translateY(-1px)'; }}
+          onMouseLeave={e => { if (!isSavingPresc && !meds.some(m => !m.name)) e.currentTarget.style.transform = 'translateY(0)'; }}
+        >
+          {isSavingPresc ? 'Issuing...' : 'Issue Prescription'}
+        </button>
       </Drawer>
 
       <Drawer isOpen={!!briefingFor} onClose={() => setBriefingFor(null)} title={<><Zap size={20} color="#f59e0b" /> AI Briefing: {briefingFor?.patientName}</>}>
@@ -857,48 +1135,83 @@ const DoctorDashboard: React.FC = () => {
                     Patients ranked by clinical risk level, staleness of vitals, and time since last note.
                   </p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-                    {followUpQueue.slice(0, 3).map(item => (
-                      <div key={item.assignmentId} style={{ 
-                        padding: 20, 
-                        borderRadius: 20, 
-                        border: `1.5px solid ${item.riskLevel === 'CRITICAL' ? '#fecaca' : item.riskLevel === 'WARNING' ? '#fde68a' : '#e2e8f0'}`,
-                        background: item.riskLevel === 'CRITICAL' ? '#fffdfd' : item.riskLevel === 'WARNING' ? '#fffbeb' : '#f8fafc',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        transition: 'transform 0.2s',
-                        cursor: 'pointer'
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                            <strong style={{ fontSize: '1.05rem', color: '#000000' }}>{item.patientName}</strong>
-                            <span style={{ 
-                              padding: '4px 8px', 
-                              borderRadius: 8, 
-                              fontSize: '0.75rem', 
-                              fontWeight: 800, 
-                              background: item.riskLevel === 'CRITICAL' ? '#fee2e2' : item.riskLevel === 'WARNING' ? '#fef9c3' : '#dcfce7',
-                              color: item.riskLevel === 'CRITICAL' ? '#991b1b' : item.riskLevel === 'WARNING' ? '#854d0e' : '#166534'
-                            }}>
-                              Urgency: {item.urgencyScore}
-                            </span>
+                    {followUpQueue.slice(0, 3).map(item => {
+                      const theme = getRiskStyles(item.riskLevel);
+                      return (
+                        <motion.div 
+                          key={item.assignmentId}
+                          whileHover={{ y: -4, boxShadow: theme.shadow, borderColor: theme.accentColor }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => {
+                            const element = document.getElementById(`patient-card-${item.assignmentId}`);
+                            if (element) {
+                              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              setHighlightedAssignmentId(item.assignmentId);
+                              setTimeout(() => setHighlightedAssignmentId(null), 3000);
+                            }
+                          }}
+                          style={{ 
+                            padding: 24, 
+                            borderRadius: 24, 
+                            border: `1.5px solid ${theme.borderColor}`,
+                            background: theme.bgColor,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            transition: 'border-color 0.2s, box-shadow 0.2s',
+                            cursor: 'pointer',
+                            minHeight: '200px'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <strong style={{ fontSize: '1.05rem', color: '#000000' }}>{item.patientName}</strong>
+                              <span style={{ 
+                                padding: '4px 10px', 
+                                borderRadius: 8, 
+                                fontSize: '0.75rem', 
+                                fontWeight: 800, 
+                                background: theme.badgeBg,
+                                color: theme.badgeColor
+                              }}>
+                                Urgency: {item.urgencyScore}
+                              </span>
+                            </div>
+                            <p style={{ margin: '0 0 12px 0', fontSize: '0.85rem', color: theme.accentColor, fontWeight: 700 }}>{item.reason}</p>
+                            <div style={{ fontSize: '0.75rem', color: '#4b5563', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              {item.lastMetricDate && <span>Last Vitals: {new Date(item.lastMetricDate).toLocaleDateString()}</span>}
+                              {item.lastNoteDate && <span>Last Note: {new Date(item.lastNoteDate).toLocaleDateString()}</span>}
+                            </div>
                           </div>
-                          <p style={{ margin: '0 0 12px 0', fontSize: '0.85rem', color: item.riskLevel === 'CRITICAL' ? '#ef4444' : '#b45309', fontWeight: 600 }}>{item.reason}</p>
-                          <div style={{ fontSize: '0.75rem', color: '#000000', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            {item.lastMetricDate && <span>Last Vitals: {new Date(item.lastMetricDate).toLocaleDateString()}</span>}
-                            {item.lastNoteDate && <span>Last Note: {new Date(item.lastNoteDate).toLocaleDateString()}</span>}
+                          <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); openNoteDrawer(item.assignmentId, item.patientName); }} 
+                              style={{ flex: 1, minWidth: '70px', padding: '10px 8px', fontSize: '0.8rem', borderRadius: 10, background: '#0f172a', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', transition: 'opacity 0.2s' }}
+                              onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
+                              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                            >
+                              Write Note
+                            </button>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setIssuingPrescriptionFor({ asgnId: item.assignmentId, patientId: item.patientId, patientName: item.patientName, patientUserId: item.patientUserId }); }} 
+                              style={{ flex: 1, minWidth: '70px', padding: '10px 8px', fontSize: '0.8rem', borderRadius: 10, background: '#f0fdf4', color: '#16a34a', border: 'none', fontWeight: 700, cursor: 'pointer', transition: 'opacity 0.2s' }}
+                              onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
+                              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                            >
+                              Prescribe
+                            </button>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); handleResolveFollowUp(item.assignmentId); }} 
+                              style={{ flex: 1, minWidth: '75px', padding: '10px 8px', fontSize: '0.8rem', borderRadius: 10, background: '#e0f2fe', color: '#0369a1', border: 'none', fontWeight: 700, cursor: 'pointer', transition: 'opacity 0.2s' }}
+                              onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
+                              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                            >
+                              Resolve
+                            </button>
                           </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-                          <button onClick={() => { openNoteDrawer(item.assignmentId, item.patientName); }} style={{ flex: 1, minWidth: '70px', padding: '8px', fontSize: '0.8rem', borderRadius: 8, background: '#0f172a', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Write Note</button>
-                          <button onClick={() => setIssuingPrescriptionFor({ asgnId: item.assignmentId, patientId: item.patientId, patientName: item.patientName, patientUserId: item.patientUserId })} style={{ flex: 1, minWidth: '70px', padding: '8px', fontSize: '0.8rem', borderRadius: 8, background: '#f0fdf4', color: '#16a34a', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Prescribe</button>
-                          <button onClick={() => handleResolveFollowUp(item.assignmentId)} style={{ flex: 1, minWidth: '75px', padding: '8px', fontSize: '0.8rem', borderRadius: 8, background: '#e0f2fe', color: '#0369a1', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Resolve</button>
-                        </div>
-                      </div>
-                    ))}
+                        </motion.div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -908,14 +1221,26 @@ const DoctorDashboard: React.FC = () => {
                 <div style={{ display: 'grid', gap: 20 }}>
                   {assignments.map(asgn => {
                     const queueItem = followUpQueue.find(q => q.patientId === asgn.patientId);
+                    const isHighlighted = highlightedAssignmentId === asgn.id;
+                    const queueTheme = queueItem ? getRiskStyles(queueItem.riskLevel) : null;
                     return (
-                      <div key={asgn.id} style={{ 
-                        background: '#fff', 
-                        borderRadius: 24, 
-                        padding: 24, 
-                        border: `1.5px solid ${queueItem?.riskLevel === 'CRITICAL' ? '#fecaca' : queueItem?.riskLevel === 'WARNING' ? '#fde68a' : '#f1f5f9'}`,
-                        boxShadow: '0 10px 20px rgba(15, 23, 42, 0.02)'
-                      }}>
+                      <div 
+                        key={asgn.id} 
+                        id={`patient-card-${asgn.id}`}
+                        style={{ 
+                          background: '#fff', 
+                          borderRadius: 28, 
+                          padding: 28, 
+                          border: isHighlighted 
+                            ? '2.5px solid #22c55e' 
+                            : `1.5px solid ${queueTheme ? queueTheme.borderColor : '#e2e8f0'}`,
+                          boxShadow: isHighlighted 
+                            ? '0 20px 40px rgba(34, 197, 94, 0.12)' 
+                            : '0 10px 20px rgba(15, 23, 42, 0.02)',
+                          transform: isHighlighted ? 'scale(1.015)' : 'scale(1)',
+                          transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                      >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 16 }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1015,8 +1340,8 @@ const DoctorDashboard: React.FC = () => {
 
                   {schedulingSubTab === 'upcoming' ? (
                     <div style={{ display: 'grid', gap: 16 }}>
-                      {scheduledConsultations.filter(c => c.status === 'SCHEDULED' || c.status === 'CONFIRMED').length > 0 ? (
-                        scheduledConsultations.filter(c => c.status === 'SCHEDULED' || c.status === 'CONFIRMED').map(c => (
+                      {scheduledConsultations.filter(c => c.status === 'SCHEDULED' || c.status === 'CONFIRMED' || c.status === 'ACCEPTED').length > 0 ? (
+                        scheduledConsultations.filter(c => c.status === 'SCHEDULED' || c.status === 'CONFIRMED' || c.status === 'ACCEPTED').map(c => (
                           <div key={c.id} style={{ padding: 20, background: '#f8fafc', borderRadius: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
                             <div>
                                <h4 style={{ margin: 0, fontSize: '1.1rem', color: '#000000' }}>{c.patient?.firstName} {c.patient?.lastName}</h4>
