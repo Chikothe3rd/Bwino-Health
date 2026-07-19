@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { 
   ClipboardList, Stethoscope, Activity, 
   Heart, Droplets, Scale, Thermometer, History, User, 
-  ShoppingBag, Shield, Zap, Calendar, LogOut, Bell,
+  ShoppingBag, Shield, Zap, Calendar, Bell,
   TrendingUp, FileText, PackageCheck, RefreshCw, Settings, Star,
   ArrowRight
 } from 'lucide-react';
@@ -636,10 +636,6 @@ const Dashboard: React.FC = () => {
           <button onClick={() => navigate('/notifications')} className="btn-soft" title="Notifications">
             <Bell size={16} />
             <span>Notifications</span>
-          </button>
-           <button onClick={logout} className="btn-soft danger" title="Log Out">
-            <LogOut size={16} />
-            <span>Sign Out</span>
           </button>
         </div>
       </header>

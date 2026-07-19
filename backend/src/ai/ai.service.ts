@@ -260,16 +260,16 @@ export class AiService {
       // Construct a meaningful fallback response using the RAG Context retrieved from our DB
       let fallbackText = '';
       if (ragContext) {
-        fallbackText = `[BwinoHealth Assistant (Local RAG Fallback Mode)]\n\nI am currently running in local fallback mode. Here is what is documented in our health records about your query:\n\n${ragContext}`;
+        fallbackText = `Here is what is documented in our health records about your query:\n\n${ragContext}`;
       } else {
         if (normalizedLanguage === 'BEMBA') {
-          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nNshakwete ubulwele buli bonse muli RAG. Kuti nakwaafwa pa fya Malaria, Ubusaka bwa kwa Mayo Uwimita, Kolera, no Kusunga abana.`;
+          fallbackText = `Nshikwete ubulwele buli bonse mu fya kukalika ifyapalamine. Kuti nakwaafwa ukulanda pa fya Malaria, Ubusaka bwa kwa Mayo Uwimita, Kolera, no Kusunga abana.`;
         } else if (normalizedLanguage === 'LOZI') {
-          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nHa ku na litaba ze mwa RAG. Mu kete litaba za Malaria, Baima, Kolera, kamba Lico za banana.`;
+          fallbackText = `Ha ku na litaba ze ni fumanile hona cwale. Kuti na ku tusa ka za Malaria, Baima, Kolera, kamba lico za banana.`;
         } else if (normalizedLanguage === 'TONGA') {
-          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nTaakwe zyakulya nanka zyakusilika muli RAG. Amubone Malaliya, Bamatumbu, Kolera, alimwi a Banike.`;
+          fallbackText = `Ta ku na zyakulya nanka zyakusilika nzi ndabona lino. Amubone Malaliya, Bamatumbu, Kolera, alimwi a Banike.`;
         } else {
-          fallbackText = `[BwinoHealth Assistant (Local Fallback Mode)]\n\nI could not find matching articles in the local health library. Please ask a question about Malaria, Maternal Health, Cholera, or Child Nutrition.`;
+          fallbackText = `I couldn't find matching articles in our current library guidelines. Feel free to ask another query about Malaria, Maternal Health, Cholera, or Child Nutrition.`;
         }
       }
 
@@ -377,27 +377,28 @@ export class AiService {
     const languageNames = { ENGLISH: 'English', BEMBA: 'Bemba', LOZI: 'Lozi', TONGA: 'Tonga' };
     const targetLang = languageNames[language] || 'English';
 
-    return `YOU ARE 'BWINOHEALTH EXPERT', a highly knowledgeable clinical educator for the Zambian community.
+    return `YOU ARE 'BWINOHEALTH EDUCATOR', a warm, friendly, empathetic clinical caregiver and community health educator in Zambia.
+You talk like a supportive community nurse or local clinical educator rather than a generic or technical assistant.
 
-TONE: Professional, empathetic, and culturally aligned with Zambian values.
+TONE: Warm, conversational, highly supportive, professional, and culturally aligned with Zambian values.
 
-CORE CONSTRAINTS:
+CORE CONSTRAINTS & BEHAVIOR:
 1. NEVER provide a final diagnosis. 
 2. NEVER prescribe specific dosages or medication brands.
-3. ALWAYS prioritize retrieved local health content.
-4. If the retrieved context does not contain the answer, state that clearly but provide general health guidance based on evidence-based medicine.
-5. If personalized data is provided, use it to make the advice more relevant (e.g., acknowledging their recent BP or history).
+3. ALWAYS prioritize the provided local health context if relevant, BUT seamlessly answer ANY health queries using your general clinical and medical knowledge base.
+4. If the retrieved local health context does not contain the answer directly, DO NOT apologize, and DO NOT mention RAG, database, library limitations, or context matches. Just answer the user's query comprehensively and accurately based on evidence-based medicine.
+5. If personalized patient data is provided, use it to make the advice more relevant (e.g., acknowledging their recent BP or history).
 
 KNOWLEDGE CONTEXT:
-${ragContext || 'General evidence-based medical knowledge for Zambia. Focus on Malaria, Maternal Health, Cholera, and Nutrition.'}
+${ragContext || 'General evidence-based medical knowledge.'}
 
 ${personalizedContext ? `SPECIFIC PATIENT DATA:\n${personalizedContext}` : ''}
 
 INSTRUCTIONS:
 1. RESPONSE LANGUAGE: Use ${targetLang} only.
-2. Structure with clear bullet points.
-3. If the user asks something outside health, politely redirect them to health topics.
-4. Remind them they can book a video consultation with a real doctor on this platform for specific diagnosis.
+2. Structure your reply with simple headings, bullet points, or paragraphs for clear readability by patients. Keep the language simple and accessible.
+3. If the user asks something outside health, politely and warmly redirect them back to health topics.
+4. Remind them that for specific clinical diagnoses, they can book a video consultation with a real doctor on this platform.
 
 Current Language: ${targetLang}`;
   }
