@@ -1,9 +1,21 @@
 import { diskStorage } from 'multer';
 import { extname, join } from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import * as fs from 'fs';
+import { BadRequestException } from '@nestjs/common';
 
-const uploadDir = join(process.cwd(), 'uploads');
+const ALLOWED_TYPES: Record<string, string[]> = {
+  'application/pdf': ['.pdf'],
+  'application/msword': ['.doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [
+    '.docx',
+  ],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+};
+
+export const uploadDir = join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -11,37 +23,17 @@ if (!fs.existsSync(uploadDir)) {
 export const multerConfig = {
   storage: diskStorage({
     destination: uploadDir,
-    filename: (req, file, callback) => {
-      let ext = extname(file.originalname);
-      if (!ext) {
-        const mimeMap: Record<string, string> = {
-          'image/png': '.png',
-          'image/jpeg': '.jpg',
-          'image/jpg': '.jpg',
-          'image/webp': '.webp',
-          'application/pdf': '.pdf',
-          'application/msword': '.doc',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx'
-        };
-        ext = mimeMap[file.mimetype] || '';
-      }
-      const uniqueSuffix = `${uuid()}${ext}`;
-      callback(null, uniqueSuffix);
-    },
+    // The extension comes from the checked file type, never from the visitor.
+    filename: (_req, file, callback) =>
+      callback(null, `${uuid()}${ALLOWED_TYPES[file.mimetype][0]}`),
   }),
-  fileFilter: (req, file, callback) => {
-    const allowedExtensions = /\.(pdf|doc|docx|png|jpg|jpeg|webp)$/i;
-    const allowedMimeTypes = [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'image/png',
-      'image/jpeg',
-      'image/jpg',
-      'image/webp'
-    ];
-    if (!file.originalname.match(allowedExtensions) && !allowedMimeTypes.includes(file.mimetype)) {
-      return callback(new Error('Only PDF, Word, and Image (PNG, JPG, WEBP) documents are allowed!'), false);
+  fileFilter: (_req, file, callback) => {
+    const extension = extname(file.originalname).toLowerCase();
+    if (!ALLOWED_TYPES[file.mimetype]?.includes(extension)) {
+      return callback(
+        new BadRequestException('Please upload a PDF, Word, PNG, JPG or WEBP file.'),
+        false,
+      );
     }
     callback(null, true);
   },

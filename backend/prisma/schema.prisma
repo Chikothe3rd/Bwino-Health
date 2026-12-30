@@ -89,6 +89,8 @@ model User {
   resetPasswordToken   String?
   resetPin             String?
   resetPinExpiry       DateTime?
+  resetPinAttempts Int @default(0)
+  passwordChangedAt DateTime?
   doctorProfile        DoctorProfile?
   patientProfile       PatientProfile?
   pharmacyProfile      PharmacyProfile?

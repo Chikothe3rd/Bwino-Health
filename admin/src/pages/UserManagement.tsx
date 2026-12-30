@@ -465,7 +465,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
             </div>
             <div className="input-group">
               <label>Password *</label>
-              <input className="input" type="password" required minLength={6} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
+              <input className="input" type="password" required minLength={8} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
             </div>
           </div>
 

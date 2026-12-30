@@ -15,11 +15,17 @@ async function main() {
   console.log('🌱 Seeding admin user and system settings...');
 
   // Create admin user
-  const adminEmail = 'admin@bwinohealth.com';
+  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword || adminPassword.length < 12) {
+    throw new Error(
+      'Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (12 or more characters) first.',
+    );
+  }
   const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
 
   if (!existing) {
-    const hashedPassword = await bcrypt.hash('REMOVED', 10);
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
     const admin = await prisma.user.create({
       data: {
         email: adminEmail,
@@ -55,10 +61,6 @@ async function main() {
   }
 
   console.log(`✅ ${defaults.length} system settings seeded.`);
-  console.log('\n🔑 Admin Credentials:');
-  console.log('   Email:    admin@bwinohealth.com');
-  console.log('   Password: REMOVED');
-  console.log('\n⚠️  Please change the admin password after first login.\n');
 }
 
 main()

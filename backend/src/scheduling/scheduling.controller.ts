@@ -1,21 +1,22 @@
 import { Controller, Post, Get, Body, UseGuards, Request, Param, Delete } from '@nestjs/common';
 import { SchedulingService } from './scheduling.service';
+import { AccessService } from '../access/access.service';
+import { BookSlotDto, CancelDto, CreateSlotDto, RescheduleDto, ScheduleCallDto } from './dto/scheduling.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('scheduling')
 export class SchedulingController {
-  constructor(private readonly schedulingService: SchedulingService) {}
+  constructor(
+    private readonly schedulingService: SchedulingService,
+    private readonly access: AccessService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post('slots')
-  async createSlot(@Request() req, @Body() body: { startTime: string, endTime: string }) {
+  async createSlot(@Request() req, @Body() body: CreateSlotDto) {
     // Basic role check or separate endpoint for doctors
-    const user = await this.schedulingService['prisma'].user.findUnique({
-        where: { id: req.user.id || req.user.sub },
-        include: { doctorProfile: true }
-    });
-    if (!user?.doctorProfile) throw new Error('Doctor profile not found');
-    return this.schedulingService.createSlot(user.doctorProfile.id, new Date(body.startTime), new Date(body.endTime));
+    const doctor = await this.access.requireDoctor(req.user.id);
+    return this.schedulingService.createSlot(doctor.id, new Date(body.startTime), new Date(body.endTime));
   }
 
   @Get('slots/:doctorId')
@@ -26,102 +27,65 @@ export class SchedulingController {
   @UseGuards(JwtAuthGuard)
   @Get('my-slots')
   async getMySlots(@Request() req) {
-      const user = await this.schedulingService['prisma'].user.findUnique({
-          where: { id: req.user.id || req.user.sub },
-          include: { doctorProfile: true }
-      });
-      if (!user?.doctorProfile) throw new Error('Doctor profile not found');
-      return this.schedulingService.getDoctorSlots(user.doctorProfile.id);
+      const doctor = await this.access.requireDoctor(req.user.id);
+      return this.schedulingService.getDoctorSlots(doctor.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('book/:slotId')
-  async bookSlot(@Request() req, @Param('slotId') slotId: string, @Body() body: { doctorId: string, patientNotes?: string }) {
-      const user = await this.schedulingService['prisma'].user.findUnique({
-          where: { id: req.user.id || req.user.sub },
-          include: { patientProfile: true }
-      });
-      if (!user?.patientProfile) throw new Error('Patient profile not found');
+  async bookSlot(@Request() req, @Param('slotId') slotId: string, @Body() body: BookSlotDto) {
+      const patient = await this.access.requirePatient(req.user.id);
 
-      const slot = await (this.schedulingService['prisma'] as any).availabilitySlot.findUnique({
-          where: { id: slotId }
-      });
-      if (!slot || slot.isBooked) throw new Error('Slot not available');
-
-      const consultation = await (this.schedulingService['prisma'] as any).consultation.create({
-          data: {
-              patientId: user.patientProfile.id,
-              doctorId: body.doctorId,
-              status: 'SCHEDULED',
-              scheduledFor: slot.startTime,
-              patientNotes: body.patientNotes,
-              availabilitySlotId: slotId
-          }
-      });
-
-      return this.schedulingService.bookSlot(slotId, consultation.id);
+      return this.schedulingService.bookSlot(slotId, patient.id, body.patientNotes);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('patient-consultations')
   async getPatientConsultations(@Request() req) {
-      const user = await this.schedulingService['prisma'].user.findUnique({
-          where: { id: req.user.id || req.user.sub },
-          include: { patientProfile: true }
-      });
-      if (!user?.patientProfile) throw new Error('Patient profile not found');
-      return this.schedulingService.getPatientConsultations(user.patientProfile.id);
+      const patient = await this.access.requirePatient(req.user.id);
+      return this.schedulingService.getPatientConsultations(patient.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('schedule-call')
-  async scheduleCall(@Request() req, @Body() body: { doctorId: string, scheduledFor: string, patientNotes?: string }) {
-      const user = await this.schedulingService['prisma'].user.findUnique({
-          where: { id: req.user.id || req.user.sub },
-          include: { patientProfile: true }
-      });
-      if (!user?.patientProfile) throw new Error('Patient profile not found');
-      return this.schedulingService.schedulePatientCall(user.patientProfile.id, body.doctorId, new Date(body.scheduledFor), body.patientNotes);
+  async scheduleCall(@Request() req, @Body() body: ScheduleCallDto) {
+      const patient = await this.access.requirePatient(req.user.id);
+      return this.schedulingService.schedulePatientCall(patient.id, body.doctorId, new Date(body.scheduledFor), body.patientNotes);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('doctor-consultations')
   async getDoctorConsultations(@Request() req) {
-      const user = await this.schedulingService['prisma'].user.findUnique({
-          where: { id: req.user.id || req.user.sub },
-          include: { doctorProfile: true }
-      });
-      if (!user?.doctorProfile) throw new Error('Doctor profile not found');
-      return this.schedulingService.getDoctorConsultations(user.doctorProfile.id);
+      const doctor = await this.access.requireDoctor(req.user.id);
+      return this.schedulingService.getDoctorConsultations(doctor.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('consultations/:id/confirm')
-  async confirmAppointment(@Param('id') id: string) {
-      return this.schedulingService.confirmAppointment(id);
+  async confirmAppointment(@Request() req, @Param('id') id: string) {
+      const own = await this.access.requireDoctorConsultation(req.user.id, id);
+      return this.schedulingService.confirmAppointment(own.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('consultations/:id/cancel')
-  async cancelAppointment(@Param('id') id: string, @Body() body: { reason?: string }) {
-      return this.schedulingService.cancelAppointment(id, body.reason);
+  async cancelAppointment(@Request() req, @Param('id') id: string, @Body() body: CancelDto) {
+      const own = await this.access.requireOwnConsultation(req.user.id, id);
+      return this.schedulingService.cancelAppointment(own.id, req.user.id, body?.reason);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('consultations/:id/reschedule')
-  async rescheduleAppointment(@Param('id') id: string, @Body() body: { scheduledFor: string, slotId?: string }) {
-      return this.schedulingService.rescheduleAppointment(id, new Date(body.scheduledFor), body.slotId);
+  async rescheduleAppointment(@Request() req, @Param('id') id: string, @Body() body: RescheduleDto) {
+      const own = await this.access.requireOwnConsultation(req.user.id, id);
+      return this.schedulingService.rescheduleAppointment(own.id, req.user.id, new Date(body.scheduledFor), body.slotId);
   }
 
   // Doctor removes an unbooked availability slot
   @UseGuards(JwtAuthGuard)
   @Delete('slots/:id')
   async deleteSlot(@Request() req, @Param('id') slotId: string) {
-    const user = await this.schedulingService['prisma'].user.findUnique({
-      where: { id: req.user.id || req.user.sub },
-      include: { doctorProfile: true },
-    });
-    if (!user?.doctorProfile) throw new Error('Doctor profile not found');
-    return this.schedulingService.deleteSlot(user.doctorProfile.id, slotId);
+    const doctor = await this.access.requireDoctor(req.user.id);
+    return this.schedulingService.deleteSlot(doctor.id, slotId);
   }
 }

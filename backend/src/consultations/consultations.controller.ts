@@ -1,11 +1,16 @@
 import { Controller, Get, Post, Body, Param, UseGuards, Request, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AccessService } from '../access/access.service';
+import { ReviewDto, SaveNotesDto } from './dto/consultation.dto';
 import { BookConsultationDto } from './dto/book-consultation.dto';
 
 @Controller('consultations')
 export class ConsultationsController {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private access: AccessService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post('book')
@@ -26,6 +31,11 @@ export class ConsultationsController {
 
     if (!doctor) {
       return { success: false, message: 'Doctor not found.' };
+    }
+    if (!doctor.isVerified) {
+      throw new BadRequestException(
+        'This doctor is still being verified and cannot take bookings yet.',
+      );
     }
 
     // 3. Double-Booking Guard
@@ -57,14 +67,10 @@ export class ConsultationsController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async getConsultation(@Param('id') id: string) {
-    return this.prisma.consultation.findFirst({
-      where: {
-        OR: [
-          { id },
-          { videoRoomId: id }
-        ]
-      },
+  async getConsultation(@Request() req, @Param('id') id: string) {
+    const own = await this.access.requireOwnConsultation(req.user.id, id);
+    return this.prisma.consultation.findUnique({
+      where: { id: own.id },
       include: {
         messages: { orderBy: { timestamp: 'asc' } },
         doctor: true,
@@ -77,19 +83,8 @@ export class ConsultationsController {
 
   @UseGuards(JwtAuthGuard)
   @Post(':id/notes')
-  async saveNotes(@Param('id') id: string, @Body() body: { content: string }) {
-    const consultation = await this.prisma.consultation.findFirst({
-      where: {
-        OR: [
-          { id },
-          { videoRoomId: id }
-        ]
-      }
-    });
-
-    if (!consultation) {
-      throw new BadRequestException('Consultation not found.');
-    }
+  async saveNotes(@Request() req, @Param('id') id: string, @Body() body: SaveNotesDto) {
+    const consultation = await this.access.requireDoctorConsultation(req.user.id, id);
 
     const note = await this.prisma.medicalNote.upsert({
       where: { consultationId: consultation.id },
@@ -124,7 +119,7 @@ export class ConsultationsController {
   async addConsultationReview(
     @Request() req,
     @Param('id') consultationId: string,
-    @Body() body: { rating: number; comment?: string }
+    @Body() body: ReviewDto
   ) {
     const userId = req.user.id || req.user.sub || req.user.userId;
     const patientProfile = await this.prisma.patientProfile.findUnique({

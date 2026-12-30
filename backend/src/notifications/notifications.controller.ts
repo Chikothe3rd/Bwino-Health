@@ -15,8 +15,8 @@ export class NotificationsController {
 
   @UseGuards(JwtAuthGuard)
   @Post('read/:id')
-  async markAsRead(@Param('id') id: string) {
-    return this.notificationsService.markAsRead(id);
+  async markAsRead(@Request() req, @Param('id') id: string) {
+    return this.notificationsService.markAsRead(req.user.id, id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -35,8 +35,8 @@ export class NotificationsController {
 
   @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  async deleteNotification(@Param('id') id: string) {
-    return this.notificationsService.delete(id);
+  async deleteNotification(@Request() req, @Param('id') id: string) {
+    return this.notificationsService.delete(req.user.id, id);
   }
 
   @UseGuards(JwtAuthGuard)

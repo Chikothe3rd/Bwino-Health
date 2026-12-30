@@ -1,4 +1,4 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Inject, forwardRef, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { TelemedicineGateway } from '../telemedicine/telemedicine.gateway';
@@ -22,7 +22,7 @@ export class MonitoringService {
     });
 
     if (!patientProfile || !doctorProfile) {
-      throw new Error(`Profile not found for patient ${patientUserId} or doctor ${doctorUserId}`);
+      throw new NotFoundException('Patient or doctor not found.');
     }
 
     // 2. Find or Create Assignment (Idempotency)
@@ -55,12 +55,10 @@ export class MonitoringService {
   }
 
   async addHealthMetric(patientUserId: string, type: string, value: string) {
-    console.log(`DEBUG [addMetric]: Logging ${type}=${value} for ${patientUserId}`);
     const profile = await this.prisma.patientProfile.findUnique({
       where: { userId: patientUserId }
     });
     if (!profile) {
-      console.log(`DEBUG [addMetric]: Profile NOT FOUND for ${patientUserId}`);
       throw new Error('Patient profile not found');
     }
 
@@ -75,21 +73,11 @@ export class MonitoringService {
     // Notify assigned doctors in real-time
     const assignments = await this.prisma.patientAssignment.findMany({
       where: { patientId: profile.id, status: 'ACTIVE' },
-      include: { doctor: { include: { user: true } } }
+      include: { doctor: true }
     });
 
-    if (assignments.length > 0) {
-      for (const asgn of assignments) {
-        if (asgn.doctor?.user?.id) {
-          this.telemedicineGateway.notifyDoctorOfMetricUpdate(asgn.doctor.user.id, {
-            patientName: `${profile.firstName} ${profile.lastName}`,
-            type,
-          });
-        }
-      }
-    } else {
-      // Demo/Fallback: Broadcast to all online doctors if unassigned
-      this.telemedicineGateway.broadcastToDoctors('patient-update', {
+    for (const { doctor } of assignments) {
+      this.telemedicineGateway.notifyDoctorOfMetricUpdate(doctor.userId, {
         patientName: `${profile.firstName} ${profile.lastName}`,
         type,
       });
@@ -102,7 +90,6 @@ export class MonitoringService {
     const profile = await this.prisma.patientProfile.findUnique({
       where: { userId: patientUserId }
     });
-    console.log('DEBUG [getMetrics]: Profile lookup for', patientUserId, profile ? 'FOUND' : 'NOT FOUND');
     if (!profile) return [];
 
     return this.prisma.healthMetric.findMany({
@@ -270,7 +257,6 @@ ${notesStr}`;
       include: {
         patient: {
           include: {
-            user: true,
             metrics: { orderBy: { measuredAt: 'desc' }, take: 1 },
             consultations: {
               where: { doctorId: doctorProfile.id },

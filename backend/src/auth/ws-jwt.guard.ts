@@ -1,37 +1,39 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
-import { Observable } from 'rxjs';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Socket } from 'socket.io';
+import { SessionService, SessionUser } from './session.service';
+
+const RECHECK_MS = 60_000;
+
+export interface SocketData {
+  user?: SessionUser;
+  checkedAt?: number;
+}
 
 @Injectable()
 export class WsJwtGuard implements CanActivate {
-  constructor(
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly sessions: SessionService) {}
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
-    const client = context.switchToWs().getClient();
-    const authHeader = client?.handshake?.headers?.authorization as string | undefined;
-    const headerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
-    const handshakeToken = client?.handshake?.auth?.token as string | undefined;
-    const token = handshakeToken || headerToken;
-    if (!token) {
-      throw new UnauthorizedException('Missing websocket auth token');
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const client = context.switchToWs().getClient<Socket>();
+    const data = client.data as SocketData;
+    if (data.user && Date.now() - (data.checkedAt ?? 0) < RECHECK_MS) {
+      return true;
     }
 
-    const secret = this.configService.get<string>('JWT_SECRET') || 'default_secret';
-    const payload = this.jwtService.verify(token, { secret });
-    client.data = client.data || {};
-    client.data.user = { 
-      id: payload.sub, 
-      userId: payload.sub, 
-      sub: payload.sub, 
-      role: payload.role, 
-      email: payload.email 
-    };
+    const header = client.handshake.headers.authorization;
+    const token =
+      (client.handshake.auth as { token?: string }).token ||
+      (header?.startsWith('Bearer ') ? header.slice(7) : undefined);
+    if (!token) throw new UnauthorizedException('Missing websocket auth token');
+
+    data.user = undefined;
+    data.user = await this.sessions.fromToken(token);
+    data.checkedAt = Date.now();
     return true;
   }
 }

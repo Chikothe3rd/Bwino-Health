@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { multerConfig } from '../common/utils/upload.config';
 import { PharmacyService } from './pharmacy.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CreateMedicineDto, CreateOrderDto, UpdateMedicineDto, UpdateOrderStatusDto, UpdatePharmacyProfileDto } from './dto/pharmacy.dto';
+import { BulkStockDto, PharmacyReviewDto, CreateMedicineDto, CreateOrderDto, UpdateMedicineDto, UpdateOrderStatusDto, UpdatePharmacyProfileDto } from './dto/pharmacy.dto';
 
 @Controller('pharmacy')
 export class PharmacyController {
@@ -98,7 +98,7 @@ export class PharmacyController {
 
   @UseGuards(JwtAuthGuard)
   @Post(':id/reviews')
-  addReview(@Request() req, @Param('id') pharmacyId: string, @Body() data: { rating: number; comment?: string }) {
+  addReview(@Request() req, @Param('id') pharmacyId: string, @Body() data: PharmacyReviewDto) {
     const patientUserId = req.user.id || req.user.sub || req.user.userId;
     return this.pharmacyService.addReview(patientUserId, pharmacyId, data.rating, data.comment);
   }
@@ -111,7 +111,7 @@ export class PharmacyController {
 
   @UseGuards(JwtAuthGuard)
   @Post('inventory/bulk')
-  bulkUpdateInventory(@Request() req, @Body('updates') updates: any[]) {
+  bulkUpdateInventory(@Request() req, @Body() { updates }: BulkStockDto) {
     const userId = req.user.id || req.user.sub || req.user.userId;
     return this.pharmacyService.bulkUpdateInventory(userId, updates);
   }

@@ -4,12 +4,18 @@ import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AiService } from './ai.service';
 import * as fs from 'fs';
+import { Throttle } from '@nestjs/throttler';
+import { AccessService } from '../access/access.service';
 import { ChatRequestDto } from './dto/chat-request.dto';
 
 @Controller('ai')
 export class AiController {
-  constructor(private aiService: AiService) {}
+  constructor(
+    private aiService: AiService,
+    private access: AccessService,
+  ) {}
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @UseGuards(OptionalJwtAuthGuard)
   @Post('chat')
   async chat(@Request() req: any, @Body() body: ChatRequestDto) {
@@ -21,6 +27,7 @@ export class AiController {
     return this.aiService.generateResponse(text, lang, history, userId);
   }
 
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @UseGuards(OptionalJwtAuthGuard)
   @Post('voice-full')
   @UseInterceptors(FileInterceptor('audio'))
@@ -71,7 +78,8 @@ export class AiController {
 
   @Get('briefing/:patientId')
   @UseGuards(JwtAuthGuard)
-  async getBriefing(@Param('patientId') patientId: string) {
+  async getBriefing(@Request() req, @Param('patientId') patientId: string) {
+    await this.access.requirePatientAccess(req.user.id, { id: patientId });
     return this.aiService.generateDoctorBriefing(patientId);
   }
 }

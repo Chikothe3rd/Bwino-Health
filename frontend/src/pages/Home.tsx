@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useTransform, useMotionValue } from 'framer-motion';
 import { 
@@ -25,6 +25,13 @@ const GRID_NODES = [...Array(24)].map((_, i) => ({
   left: `${Math.random() * 100}%`,
   top: `${Math.random() * 100}%`
 }));
+
+const HIGHLIGHTS = [
+  'Ask health questions by text or voice',
+  'Record blood pressure, heart rate and more',
+  'See a verified doctor by video',
+  'Order medicine from a pharmacy',
+];
 
 const PulseGrid = () => {
   return (
@@ -101,46 +108,6 @@ const FeatureCard = ({ icon: Icon, title, desc, delay }: FeatureCardProps) => {
   );
 };
 
-interface StatCounterProps {
-  target: string | number;
-  label: string;
-  suffix?: string;
-}
-
-const StatCounter = ({ target, label, suffix = "" }: StatCounterProps) => {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        let start = 0;
-        const end = parseFloat(target.toString().replace(/[^0-9.]/g, ''));
-        const duration = 2000;
-        const increment = end / (duration / 16);
-        const timer = setInterval(() => {
-          start += increment;
-          if (start >= end) {
-            setCount(end);
-            clearInterval(timer);
-          } else {
-            setCount(Math.floor(start));
-          }
-        }, 16);
-      }
-    }, { threshold: 0.5 });
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [target]);
-
-  return (
-    <div ref={ref} className="stat-box">
-      <div className="stat-number">{count}{suffix}</div>
-      <div className="stat-label">{label}</div>
-    </div>
-  );
-};
-
 /* ── Main Page ── */
 
 const Home: React.FC = () => {
@@ -148,15 +115,6 @@ const Home: React.FC = () => {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   
-  const [onlineDoctors, setOnlineDoctors] = useState(12);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setOnlineDoctors(prev => Math.max(8, Math.min(24, prev + (Math.random() > 0.5 ? 1 : -1))));
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
   function handleMouseMove(e: React.MouseEvent) {
     mouseX.set(e.clientX);
     mouseY.set(e.clientY);
@@ -199,7 +157,7 @@ const Home: React.FC = () => {
             className="availability-badge"
           >
             <div className="dot" />
-            <span>{onlineDoctors} Specialists Online</span>
+            <span>English, Bemba, Lozi and Tonga</span>
           </motion.div>
 
           <motion.h1 
@@ -210,8 +168,8 @@ const Home: React.FC = () => {
             transition={{ duration: 1, ease: "easeOut" }}
             className="hero-title"
           >
-            Digital Frontdoor to <br />
-            <span className="gradient-text">Elite Healthcare.</span>
+            See a doctor <br />
+            <span className="gradient-text">from home.</span>
           </motion.h1>
 
           <motion.p 
@@ -222,8 +180,8 @@ const Home: React.FC = () => {
             transition={{ duration: 1, ease: "easeOut" }}
             className="hero-subtitle"
           >
-            Bwino Health delivers high-density medical precision through AI-driven 
-            remote monitoring and high-fidelity video consultations.
+            Ask health questions in your language, track your vitals, talk to a
+            doctor by video and find medicine at a pharmacy near you.
           </motion.p>
 
           <motion.div 
@@ -240,12 +198,12 @@ const Home: React.FC = () => {
                 onClick={() => navigate('/register')}
                 className="btn-primary-v2"
               >
-                Start Your Journey Now <ArrowRight size={20} />
+                Create an Account <ArrowRight size={20} />
               </motion.button>
             </Magnetic>
             <Magnetic>
               <button onClick={() => navigate('/login')} className="btn-outline-v2">
-                Sign In Now
+                Sign In
               </button>
             </Magnetic>
           </motion.div>
@@ -256,15 +214,7 @@ const Home: React.FC = () => {
             transition={{ delay: 1.2, duration: 1 }}
             className="hero-trust"
           >
-            <div className="trust-avatars">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="avatar-circle">
-                   <img src={`https://i.pravatar.cc/40?img=${i+10}`} alt="user" />
-                </div>
-              ))}
-              <div className="avatar-plus">+10k</div>
-            </div>
-            <span>Trusted by Zambians across all provinces</span>
+            <span>A student project from Lusaka. Sign up to try it.</span>
           </motion.div>
         </motion.div>
 
@@ -273,34 +223,16 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* ── Section: High-Density Live Ticker ── */}
+      {/* ── Section: High-Density Highlights ── */}
       <div className="ticker-wrapper">
         <div className="ticker-content scroll-fast">
-          {[1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4].map((_, idx) => (
+          {[...HIGHLIGHTS, ...HIGHLIGHTS, ...HIGHLIGHTS].map((text, idx) => (
             <div key={idx} className="ticker-item">
-              <span className="ticker-tag">LIVE</span>
-              <span className="ticker-text">
-                {idx % 4 === 0 ? "Patient in Lusaka just consulted specialized Cardiology" : 
-                 idx % 4 === 1 ? "ZMW 5.00 consultation successfully completed in Kitwe" : 
-                 idx % 4 === 2 ? "Pharmacy in Ndola just restocked Essential Medicines" :
-                 "New Doctor verified in Chipata — Pediatric Specialist"}
-              </span>
+              <span className="ticker-text">{text}</span>
             </div>
           ))}
         </div>
       </div>
-
-      {/* ── Section: Statistics ── */}
-      <section className="stats-section">
-        <div className="container">
-          <div className="stats-grid">
-            <StatCounter target="15000" suffix="+" label="Satisfied Patients" />
-            <StatCounter target="250" suffix="+" label="Verified Doctors" />
-            <StatCounter target="500" suffix="+" label="Active Pharmacies" />
-            <StatCounter target="4.9" suffix=" ★" label="App Store Rating" />
-          </div>
-        </div>
-      </section>
 
       {/* ── Section: Features ── */}
       <section className="features-section">
@@ -321,8 +253,8 @@ const Home: React.FC = () => {
             <FeatureCard 
               icon={Zap} 
               delay={0} 
-              title="AI Symptom Guide" 
-              desc="Get instant medical guidance in English, Bemba, Lozi, or Tonga. Available 24/7 at no cost." 
+              title="AI Health Guide" 
+              desc="Ask health questions in English, Bemba, Lozi or Tonga. General information, not a diagnosis." 
             />
             <FeatureCard 
               icon={Video} 
@@ -340,7 +272,7 @@ const Home: React.FC = () => {
               icon={Briefcase} 
               delay={0.3} 
               title="Register as a Doctor" 
-              desc="No 5+ years experience required — register now! Your experience will naturally affect the consultation fee you set." 
+              desc="Create a profile and set your hours. An administrator checks every doctor before they can see patients." 
             />
           </div>
         </div>
@@ -400,8 +332,8 @@ const Home: React.FC = () => {
       <section className="final-cta">
         <div className="container">
           <div className="cta-box">
-            <h2>Experience the future of healthcare today.</h2>
-            <p>Sign up now and get your first AI health analysis in seconds.</p>
+            <h2>Ready to try it?</h2>
+            <p>Create a free account and ask your first health question.</p>
             <button onClick={() => navigate('/register')} className="btn-white">
               Get Started Now <ChevronRight size={20} />
             </button>

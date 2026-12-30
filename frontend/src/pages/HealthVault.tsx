@@ -3,6 +3,7 @@ import { Shield, FileText, Brain, Upload, Calendar, X, ExternalLink, Activity, T
 import { API_BASE_URL } from '../config/api';
 import DocumentUpload from '../components/DocumentUpload';
 import { useAuth } from '../context/AuthContext';
+import { openHealthFile } from '../services/healthFile';
 
 interface HolographicCardProps {
   children: React.ReactNode;
@@ -232,14 +233,13 @@ export const HealthVault: React.FC = () => {
                       
                       <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                          {record.fileUrl ? (
-                           <a 
-                            href={`${API_BASE_URL}${record.fileUrl}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#16a34a', textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}
+                           <button
+                            type="button"
+                            onClick={() => openHealthFile(record.id)}
+                            style={{ background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, color: '#16a34a', textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}
                            >
                              <ExternalLink size={16} /> View Document
-                           </a>
+                           </button>
                          ) : (
                            <span style={{ color: '#000000', fontSize: '0.85rem', fontStyle: 'italic' }}>No file attached</span>
                          )}

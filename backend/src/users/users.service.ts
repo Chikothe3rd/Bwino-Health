@@ -24,7 +24,8 @@ export class UsersService {
     // Search the doctor ID in DoctorProfile
     const doc = await this.prisma.doctorProfile.findUnique({
       where: { id },
-      include: { user: { select: { email: true, phoneNumber: true } } }
+      omit: { whatsappNumber: true },
+      include: { user: { select: { email: true } } }
     });
     return doc;
   }

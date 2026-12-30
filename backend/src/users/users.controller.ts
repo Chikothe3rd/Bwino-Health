@@ -1,5 +1,6 @@
 import { Controller, Get, Query, UseGuards, Patch, Body, Request, Param } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { UpdateDoctorProfileDto, UpdatePatientProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('users')
@@ -33,14 +34,14 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Patch('profile/doctor')
-  async updateDoctorProfile(@Request() req, @Body() data: any) {
+  async updateDoctorProfile(@Request() req, @Body() data: UpdateDoctorProfileDto) {
     const userId = req.user?.userId || req.user?.id || req.user?.sub;
     return this.usersService.updateDoctorProfile(userId, data);
   }
 
   @UseGuards(JwtAuthGuard)
   @Patch('profile/patient')
-  async updatePatientProfile(@Request() req, @Body() data: any) {
+  async updatePatientProfile(@Request() req, @Body() data: UpdatePatientProfileDto) {
     const userId = req.user?.userId || req.user?.id || req.user?.sub;
     return this.usersService.updatePatientProfile(userId, data);
   }

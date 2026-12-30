@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Shield, FileText, Calendar, User, AlertCircle, Loader2, ArrowLeft, ClipboardList } from 'lucide-react';
 import { API_BASE_URL as API_URL } from '../config/api';
+import { openHealthFile } from '../services/healthFile';
 
 const DoctorPassportView: React.FC = () => {
   const { token } = useParams<{ token: string }>();
@@ -13,11 +14,14 @@ const DoctorPassportView: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch(`${API_URL}/health-vault/passport/${token}`);
+        const res = await fetch(`${API_URL}/health-vault/passport/${token}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        });
         if (res.ok) {
           setData(await res.json());
         } else {
-          setError('Invalid or expired health passport.');
+          const reply = await res.json().catch(() => ({}));
+          setError(reply.message || 'Invalid or expired health passport.');
         }
       } catch (err) {
         setError('Connection error. Please try again.');
@@ -139,14 +143,13 @@ const DoctorPassportView: React.FC = () => {
                   <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: '#f8fafc', borderRadius: 12, border: '1px solid #f1f5f9' }}>
                     <FileText size={18} color="#3b82f6" />
                     <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#000000' }}>External Document Attached</span>
-                    <a 
-                      href={`${API_URL.replace('/api', '')}${item.fileUrl}`} 
-                      target="_blank" 
-                      rel="noreferrer"
-                      style={{ marginLeft: 'auto', fontSize: '0.8rem', fontWeight: 700, color: '#3b82f6', textDecoration: 'none' }}
+                    <button
+                      type="button"
+                      onClick={() => openHealthFile(item.id)}
+                      style={{ background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', marginLeft: 'auto', fontSize: '0.8rem', fontWeight: 700, color: '#3b82f6', textDecoration: 'none' }}
                     >
                       View File
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>

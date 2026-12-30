@@ -1,6 +1,8 @@
-import { Controller, Get, Post, Body, UseGuards, Request, UseInterceptors, UploadedFile, BadRequestException, Param } from '@nestjs/common';
+import { Controller, Get, Post, Body, UseGuards, Request, UseInterceptors, UploadedFile, BadRequestException, Param, Res } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { multerConfig } from '../common/utils/upload.config';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { multerConfig, uploadDir } from '../common/utils/upload.config';
 import { HealthVaultService } from './health-vault.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -43,14 +45,22 @@ export class HealthVaultController {
     return this.vaultService.generatePassportToken(req.user.userId);
   }
 
+  /** Health documents are private: they are only served here, after a check. */
+  @UseGuards(JwtAuthGuard)
+  @Get('files/:recordId')
+  async getFile(@Request() req, @Param('recordId') recordId: string, @Res() res: Response) {
+    const name = await this.vaultService.getFileName(req.user.id, recordId);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.sendFile(name, { root: uploadDir, cacheControl: false }, (err) => {
+      if (err && !res.headersSent) res.status(404).json({ message: 'File not found.' });
+    });
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseGuards(JwtAuthGuard)
   @Get('passport/:token')
   getPassport(@Param('token') token: string, @Request() req) {
-    // If the request comes from an authenticated user (doctor), pass their info
-    const viewerId = req.user?.userId;
-    // Extract name if available, or use a default
-    const viewerName = req.user?.role === 'DOCTOR' ? (req.user.name || `Dr. ${req.user.firstName || ''} ${req.user.lastName || ''}`.trim()) : undefined;
-    return this.vaultService.getPassportData(token, viewerId, viewerName);
+    return this.vaultService.getPassportData(req.user.id, token);
   }
 
   @UseGuards(JwtAuthGuard)

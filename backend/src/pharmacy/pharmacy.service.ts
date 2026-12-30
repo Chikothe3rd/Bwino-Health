@@ -86,7 +86,7 @@ export class PharmacyService {
     return pharmacy.medicines;
   }
 
-  async updateMedicine(userId: string, medicineId: string, data: UpdateMedicineDto) {
+  async updateMedicine(userId: string, medicineId: string, data: UpdateMedicineDto & { imageUrl?: string }) {
     const pharmacy = await this.getPharmacyProfile(userId);
     const medicine = await this.prisma.medicine.findUnique({ where: { id: medicineId } });
     

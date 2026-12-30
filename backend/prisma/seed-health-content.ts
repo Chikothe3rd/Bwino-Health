@@ -13,10 +13,10 @@ async function main() {
   console.log('--- Seeding Multilingual Health Content ---');
 
   // Dynamically import transformers since it's ESM
-  const { pipeline } = await import('@xenova/transformers');
+  const { pipeline } = await import('@huggingface/transformers');
   console.log('Loading embedding model...');
   const extractor = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
-    quantized: true,
+    dtype: 'q8',
   });
 
   const healthData = [
@@ -147,7 +147,7 @@ async function main() {
   for (const data of healthData) {
     try {
       const output = await extractor(data.title + "\n" + data.content, { pooling: 'mean', normalize: true });
-      const embeddingArray = Array.from(output.data);
+      const embeddingArray = Array.from(output.data as Float32Array);
       
       await prisma.healthContent.create({
         data: {

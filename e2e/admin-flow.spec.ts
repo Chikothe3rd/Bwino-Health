@@ -17,8 +17,8 @@ test.describe('Bwino Health Admin Portal E2E Flow', () => {
     await expect(page.getByText(/Invalid credentials/i)).toBeVisible();
 
     // 3. Login with seeded credentials
-    await page.fill('input[type="email"]', 'admin@bwinohealth.com');
-    await page.fill('input[type="password"]', 'REMOVED');
+    await page.fill('input[type="email"]', process.env.SEED_ADMIN_EMAIL ?? '');
+    await page.fill('input[type="password"]', process.env.SEED_ADMIN_PASSWORD ?? '');
     await page.click('button:has-text("Sign In")');
 
     // 4. Verify redirect to Dashboard
@@ -32,7 +32,7 @@ test.describe('Bwino Health Admin Portal E2E Flow', () => {
     await expect(page.getByRole('heading', { name: 'User Management', exact: true })).toBeVisible();
     
     // We should see our admin user listed in the table
-    await expect(page.locator('.data-table').getByText('admin@bwinohealth.com')).toBeVisible();
+    await expect(page.locator('.data-table').getByText(process.env.SEED_ADMIN_EMAIL ?? '')).toBeVisible();
 
     // 6. Navigate to Analytics
     await page.click('a[href="/admin/analytics"]');

@@ -22,10 +22,10 @@ Bwino-Health is a comprehensive health management platform designed for the Zamb
 - **Consultation**: Links patient/doctor, manages video rooms, notes, and messages.
 - **AvailabilitySlot**: Managed by doctors for appointment booking.
 - **Prescription**: Linked to consultations, includes JSON medications list.
-- **HealthRecord**: Encrypted storage for lab results, X-rays, etc. (Uses AES-256-CBC).
+- **HealthRecord**: Encrypted storage for lab results, X-rays, etc. (Uses AES-256-GCM).
 
 ### Security & Privacy
-- **Vault Encryption**: Patient records are encrypted at rest using AES-256-CBC.
+- **Vault Encryption**: Patient records are encrypted at rest using AES-256-GCM.
 - **Health Passport**: Short-lived (10m) JWT-based tokens allow patients to securely share their history with doctors via a QR/Scan interface.
 - **Audit Trail**: Every health passport scan is logged (`PassportScan`) for patient transparency.
 

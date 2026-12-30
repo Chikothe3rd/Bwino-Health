@@ -29,9 +29,9 @@ export class AiService {
 
   private async getExtractor() {
     if (!this.extractor) {
-      const { pipeline } = await import('@xenova/transformers');
+      const { pipeline } = await import('@huggingface/transformers');
       this.extractor = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
-        quantized: true,
+        dtype: 'q8',
       });
     }
     return this.extractor;
@@ -219,8 +219,6 @@ export class AiService {
       }
       messages.push({ role: 'user', content: safeQuery });
 
-      console.log('DEBUG: groq keys:', Object.keys(this.groq || {}));
-      if (this.groq?.chat) console.log('DEBUG: groq.chat keys:', Object.keys(this.groq.chat));
       
       const chatCompletion = await this.groq.chat.completions.create({
         messages,

@@ -67,6 +67,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     localStorage.removeItem('userLastName');
     localStorage.removeItem('userPhone');
     localStorage.removeItem('userConsultationHours');
+    // Phones are often shared: don't leave saved health data behind.
+    if ('caches' in window) {
+      void caches.delete('clinical-metrics-cache');
+      void caches.delete('user-profile-cache');
+    }
     setUser(null);
   }, []);
 

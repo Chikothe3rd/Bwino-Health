@@ -1,13 +1,20 @@
-import { Injectable, UnauthorizedException, InternalServerErrorException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException, InternalServerErrorException, ConflictException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import * as nodemailer from 'nodemailer';
 import { NotificationsService } from '../notifications/notifications.service';
+import { RegisterDto } from './dto/auth.dto';
+
+const PIN_VALID_MINUTES = 15;
+const MAX_PIN_ATTEMPTS = 5;
+// Compared when the email is unknown, so both cases take the same time.
+const UNKNOWN_USER_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private transporter: nodemailer.Transporter;
 
   constructor(
@@ -27,17 +34,20 @@ export class AuthService {
   async validateUser(email: string, pass: string): Promise<any> {
     const user = await this.prisma.user.findUnique({
       where: { email },
+      omit: { password: false },
       include: {
         doctorProfile: true,
         patientProfile: true,
         pharmacyProfile: true,
       }
     });
-    if (user && await bcrypt.compare(pass, user.password)) {
-      const { password, ...result } = user;
-      return result;
-    }
-    return null;
+    const matches = await bcrypt.compare(
+      pass,
+      user?.password ?? UNKNOWN_USER_HASH,
+    );
+    if (!user || !matches) return null;
+    const { password: _password, ...result } = user;
+    return result;
   }
 
   async login(user: any) {
@@ -114,7 +124,7 @@ export class AuthService {
     };
   }
 
-  async register(data: any) {
+  async register(data: RegisterDto) {
     const hashedPassword = await bcrypt.hash(data.password, 10);
     try {
       const user = await this.prisma.user.create({
@@ -126,8 +136,8 @@ export class AuthService {
           ...(data.role === 'DOCTOR' ? {
             doctorProfile: {
               create: {
-                firstName: data.firstName,
-                lastName: data.lastName,
+                firstName: data.firstName || '',
+                lastName: data.lastName || '',
                 gender: data.gender || null,
                 age: data.age ? parseInt(data.age) : null,
                 specialization: data.specialization || 'General Practice',
@@ -143,14 +153,15 @@ export class AuthService {
                 address: data.address || null,
                 phoneNumber: data.phoneNumber || null,
                 operatingHours: '08:00 - 20:00',
-                isVerified: true,
+                // An administrator verifies pharmacies, as with doctors.
+                isVerified: false,
               }
             }
           } : {
             patientProfile: {
               create: {
-                firstName: data.firstName,
-                lastName: data.lastName,
+                firstName: data.firstName || '',
+                lastName: data.lastName || '',
                 gender: data.gender || null,
                 ageGroup: data.ageGroup || null,
                 location: data.location || null,
@@ -174,111 +185,109 @@ export class AuthService {
     }
   }
 
+  private hashPin(pin: string) {
+    return crypto
+      .createHmac('sha256', process.env.JWT_SECRET!)
+      .update(pin)
+      .digest('hex');
+  }
+
   async forgotPassword(email: string) {
+    const reply = {
+      message:
+        'If an account with that email exists, we have sent a reset code.',
+    };
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return { message: 'If an account with that email exists, we have generated a reset PIN.' };
-    }
+    if (!user) return reply;
 
-    // Generate 6-digit PIN
-    const resetPin = Math.floor(100000 + Math.random() * 900000).toString();
-    const resetPinExpiry = new Date(Date.now() + 3600000); // 1 hour expiry
-
+    const pin = crypto.randomInt(100_000, 1_000_000).toString();
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        resetPin,
-        resetPinExpiry,
+        resetPin: this.hashPin(pin),
+        resetPinAttempts: 0,
+        resetPinExpiry: new Date(Date.now() + PIN_VALID_MINUTES * 60_000),
       },
     });
 
-    try {
-      await this.transporter.sendMail({
-        from: `Bwino Health <${process.env.GMAIL_USER}>`,
-        to: email,
-        subject: 'Bwino Health - Password Reset PIN',
-        html: `
-          <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee;">
-            <h2 style="color: #16a34a;">Bwino Health</h2>
-            <h3>Password Reset Request</h3>
-            <p>Your 6-digit verification code is:</p>
-            <div style="font-size: 32px; font-weight: bold; letter-spacing: 5px; padding: 20px; background: #f8fafc; text-align: center; border-radius: 8px;">
-              ${resetPin}
-            </div>
-            <p>This code will expire in 1 hour.</p>
-            <p>If you didn't request this, please ignore this email.</p>
-          </div>
-        `,
-      });
-      console.log(`✅ Reset PIN sent to ${email}`);
-    } catch (err: any) {
-      console.error('Error sending reset PIN via Nodemailer:', err);
-      if (err.response) {
-        console.error('Nodemailer Error Response:', err.response);
-      }
-      // Fallback for development: log to console
-      console.log(`\n🔑 PIN for ${email}: ${resetPin}\n`);
-    }
+    // Not awaited: a slower reply would reveal that the account exists.
+    this.sendPin(user.email, pin).catch((err: Error) =>
+      this.logger.error(`Could not send a reset code: ${err.message}`),
+    );
+    return reply;
+  }
 
-    return { 
-      message: 'If an account with that email exists, we have generated a reset PIN.',
-      ...(process.env.NODE_ENV !== 'production' ? { debug_pin: resetPin } : {})
-    };
+  private async sendPin(email: string, pin: string) {
+    await this.transporter.sendMail({
+      from: `Bwino Health <${process.env.GMAIL_FROM || process.env.GMAIL_USER}>`,
+      to: email,
+      subject: 'Bwino Health - Password Reset PIN',
+      html: `
+        <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee;">
+          <h2 style="color: #16a34a;">Bwino Health</h2>
+          <h3>Password Reset Request</h3>
+          <p>Your 6-digit verification code is:</p>
+          <div style="font-size: 32px; font-weight: bold; letter-spacing: 5px; padding: 20px; background: #f8fafc; text-align: center; border-radius: 8px;">
+            ${pin}
+          </div>
+          <p>This code will expire in ${PIN_VALID_MINUTES} minutes.</p>
+          <p>If you didn't request this, please ignore this email.</p>
+        </div>
+      `,
+    });
+  }
+
+  /** Counts the attempt before checking it, so parallel guesses can't race. */
+  private async checkPin(email: string, pin: string) {
+    const invalid = new BadRequestException('Invalid or expired reset PIN.');
+    const counted = await this.prisma.user.updateMany({
+      where: {
+        email,
+        resetPin: { not: null },
+        resetPinExpiry: { gt: new Date() },
+        resetPinAttempts: { lt: MAX_PIN_ATTEMPTS },
+      },
+      data: { resetPinAttempts: { increment: 1 } },
+    });
+    if (counted.count !== 1) throw invalid;
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, resetPin: true },
+    });
+    const expected = Buffer.from(user?.resetPin ?? '');
+    const given = Buffer.from(this.hashPin(pin));
+    if (
+      !user ||
+      expected.length !== given.length ||
+      !crypto.timingSafeEqual(expected, given)
+    ) {
+      throw invalid;
+    }
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { resetPinAttempts: 0 },
+    });
+    return user.id;
   }
 
   async verifyResetPin(email: string, pin: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    // @ts-ignore
-    if (!user || user.resetPin !== pin || user.resetPinExpiry < new Date()) {
-      throw new BadRequestException('Invalid or expired reset PIN.');
-    }
+    await this.checkPin(email, pin);
     return { message: 'PIN verified successfully.', success: true };
   }
 
   async resetPasswordWithPin(email: string, pin: string, newPass: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    // @ts-ignore
-    if (!user || user.resetPin !== pin || user.resetPinExpiry < new Date()) {
-      throw new BadRequestException('Invalid or expired reset PIN.');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPass, 10);
+    const id = await this.checkPin(email, pin);
     await this.prisma.user.update({
-      where: { id: user.id },
+      where: { id },
       data: {
-        password: hashedPassword,
+        password: await bcrypt.hash(newPass, 10),
+        passwordChangedAt: new Date(), // Signs out every existing session.
         resetPin: null,
         resetPinExpiry: null,
       },
     });
-
     return { message: 'Password reset successfully.' };
-  }
-
-  async resetPassword(token: string, email: string, newPass: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || !user.resetToken || !user.resetTokenExpiry) {
-      throw new UnauthorizedException('Invalid or expired password reset token.');
-    }
-
-    if (new Date() > user.resetTokenExpiry) {
-      throw new UnauthorizedException('Password reset token has expired.');
-    }
-
-    const isValid = await bcrypt.compare(token, user.resetToken);
-    if (!isValid) {
-      throw new UnauthorizedException('Password reset token is invalid.');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPass, 10);
-    
-    // Clear the token and update password
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword, resetToken: null, resetTokenExpiry: null }
-    });
-
-    return { message: 'Password has been successfully updated.' };
   }
 
   async deleteAccount(userId: string) {
@@ -291,25 +300,5 @@ export class AuthService {
       console.error('Account Deletion Error:', error);
       throw new InternalServerErrorException('Failed to delete account.');
     }
-  }
-
-  async adminResetPasswordDirect(email: string, newPass: string) {
-    if (!newPass || newPass.length < 6) {
-      throw new BadRequestException('Password must be at least 6 characters long.');
-    }
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-    if (!user || user.role !== 'ADMIN') {
-      throw new BadRequestException('Invalid administrator email.');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPass, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword }
-    });
-
-    return { message: 'Admin password has been reset successfully.' };
   }
 }

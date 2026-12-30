@@ -127,8 +127,7 @@ export class AdminService {
 
     if (!user) throw new NotFoundException('User not found');
 
-    const { password, ...safeUser } = user;
-    return safeUser;
+    return user; // Secrets are left out by PrismaService.
   }
 
   async createUser(data: any, adminId: string) {

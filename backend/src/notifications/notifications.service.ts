@@ -1,14 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationsGateway } from './notifications.gateway';
 import { TelemedicineGateway } from '../telemedicine/telemedicine.gateway';
 
 @Injectable()
 export class NotificationsService {
-  constructor(
-    private readonly gateway: NotificationsGateway,
-    private prisma: PrismaService
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async send(userId: string, title: string, message: string, type: string = 'GENERAL') {
     // 1. Save to DB
@@ -21,15 +17,8 @@ export class NotificationsService {
       },
     });
 
-    // 2. Emit real-time using root socket (TelemedicineGateway) if available
-    if (TelemedicineGateway.instance) {
-      TelemedicineGateway.instance.emitToUser(userId, 'notification', notification);
-    } else {
-      // Fallback to legacy notifications gateway if root socket isn't initialized yet
-      this.gateway.sendNotification(userId, title, message, type).catch(err => {
-        console.warn('Fallback notification send failed:', err);
-      });
-    }
+    // 2. Tell the user's open pages
+    TelemedicineGateway.instance?.emitToUser(userId, 'notification', notification);
 
     return notification;
   }
@@ -42,9 +31,9 @@ export class NotificationsService {
     });
   }
 
-  async markAsRead(id: string) {
-    return this.prisma.notification.update({
-      where: { id },
+  async markAsRead(userId: string, id: string) {
+    return this.prisma.notification.updateMany({
+      where: { id, userId },
       data: { isRead: true },
     });
   }
@@ -56,9 +45,9 @@ export class NotificationsService {
     });
   }
 
-  async delete(id: string) {
-    return this.prisma.notification.delete({
-      where: { id },
+  async delete(userId: string, id: string) {
+    return this.prisma.notification.deleteMany({
+      where: { id, userId },
     });
   }
 
@@ -69,9 +58,6 @@ export class NotificationsService {
   }
 
   getOnlineDoctorIds(): string[] {
-    if (TelemedicineGateway.instance) {
-      return TelemedicineGateway.instance.getOnlineDoctorIds();
-    }
-    return this.gateway.getOnlineDoctorIds();
+    return TelemedicineGateway.instance?.getOnlineDoctorIds() ?? [];
   }
 }

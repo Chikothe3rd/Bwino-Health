@@ -1,6 +1,7 @@
 import { Controller, Post, Body, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SyncStockDto } from './dto/pharmacy.dto';
 import { Role } from '@prisma/client';
 
 @Controller('pharmacy')
@@ -9,7 +10,7 @@ export class PharmacySyncController {
 
   @UseGuards(JwtAuthGuard)
   @Post('sync')
-  async syncInventory(@Request() req: any, @Body() data: { inventory: { id: string; stock: number }[] }) {
+  async syncInventory(@Request() req: any, @Body() data: SyncStockDto) {
     if (req.user.role !== Role.PHARMACY) {
       throw new ForbiddenException('Only pharmacies can sync inventory');
     }

@@ -8,14 +8,18 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Injectable, UseGuards, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger, UseGuards, Inject, forwardRef } from '@nestjs/common';
 import { MonitoringService } from '../monitoring/monitoring.service';
-import { WsJwtGuard } from '../auth/ws-jwt.guard';
+import { randomUUID } from 'crypto';
+import { AccessService } from '../access/access.service';
+import { SessionUser } from '../auth/session.service';
+import { SocketData, WsJwtGuard } from '../auth/ws-jwt.guard';
+import { corsOrigin } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: corsOrigin,
     methods: ['GET', 'POST'],
     credentials: true,
   },
@@ -33,11 +37,18 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
   private userRoles: Map<string, string> = new Map(); // userId -> role
   private busyDoctors: Set<string> = new Set(); // doctorUserId -> boolean busy status
   private roomDoctorMap: Map<string, string> = new Map(); // roomId -> doctorUserId
+  private roomMembers: Map<string, Set<string>> = new Map(); // roomId -> the two user ids
+  private pendingCalls: Map<
+    string,
+    { doctorUserId: string; patientUserId: string; roomId?: string }
+  > = new Map(); // caller's socketId -> the call
+  private readonly logger = new Logger(TelemedicineGateway.name);
 
   constructor(
     @Inject(forwardRef(() => MonitoringService))
     private readonly monitoringService: MonitoringService,
     private readonly prisma: PrismaService,
+    private readonly access: AccessService,
   ) {
     TelemedicineGateway.instance = this;
   }
@@ -58,6 +69,9 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
 
   handleDisconnect(client: Socket) {
     console.log(`Client disconnected: ${client.id}`);
+    // A patient who moves on to the call page reconnects on a new socket, so
+    // only a call that nobody has answered yet is dropped here.
+    this.handleCancelCall(client);
     const userId = this.socketToUser.get(client.id);
     const roomId = this.connectedUsers.get(client.id);
 
@@ -93,161 +107,175 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
     }
   }
 
-  @SubscribeMessage('register')
-  @UseGuards(WsJwtGuard)
-  handleRegister(
-    @MessageBody() payload: { userId: string; role: string },
-    @ConnectedSocket() client: Socket,
-  ) {
-    const authUser = client.data?.user;
-    const userId = authUser?.userId || authUser?.id || payload.userId;
-    const role = authUser?.role || payload.role;
-    if (userId) {
-      this.userToSocket.set(userId, client.id);
-      this.socketToUser.set(client.id, userId);
-      this.userRoles.set(userId, role);
-      client.join(userId);
-      
-      if (role === 'DOCTOR') {
-        if (this.server) {
-          this.server.emit('doctor-online', userId);
-        }
-        console.log(`Doctor ${userId} is online`);
-      }
-      
-      console.log(`User ${userId} (${role}) registered with socket ${client.id}`);
-    }
+  private userOf(client: Socket): SessionUser {
+    return (client.data as SocketData).user!; // Set by WsJwtGuard.
   }
 
-  @SubscribeMessage('request-online-doctors')
-  handleRequestOnline() {
-    const onlineDoctorIds = [];
-    for (const [userId, socketId] of this.userToSocket.entries()) {
-      // This is a simple heuristic; in a real app, we'd check roles in the DB or session
-      // For now, we'll assume the frontend informs us of the role during register
-      // We'll trust the registration for this UX enhancement
-    }
-    // Optimization: The frontend will maintain its own list based on broadcasts
+  @SubscribeMessage('register')
+  @UseGuards(WsJwtGuard)
+  async handleRegister(@ConnectedSocket() client: Socket) {
+    const { id: userId, role } = this.userOf(client);
+    this.userToSocket.set(userId, client.id);
+    this.socketToUser.set(client.id, userId);
+    this.userRoles.set(userId, role);
+    await client.join(userId);
+    if (role === 'DOCTOR') this.server.emit('doctor-online', userId);
   }
 
   @SubscribeMessage('call-user')
   @UseGuards(WsJwtGuard)
-  handleCallUser(
-    @MessageBody() payload: { doctorId: string; patientId: string; patientName: string; roomId?: string },
+  async handleCallUser(
+    @MessageBody() payload: { doctorId: string; roomId?: string },
     @ConnectedSocket() client: Socket,
   ) {
-    const doctorSocketId = this.userToSocket.get(payload.doctorId);
-    
-    if (this.busyDoctors.has(payload.doctorId)) {
-        client.emit('call-failed', { reason: 'BUSY', message: 'Doctor is currently in another consultation.' });
-        return;
+    const caller = this.userOf(client);
+    const doctorUserId = String(payload?.doctorId ?? '');
+    const fail = (reason: string, message: string) =>
+      client.emit('call-failed', { reason, message });
+
+    // The name shown to the doctor comes from the account, not the caller.
+    const [patient, doctor] = await Promise.all([
+      this.prisma.patientProfile.findUnique({ where: { userId: caller.id } }),
+      this.prisma.doctorProfile.findUnique({ where: { userId: doctorUserId } }),
+    ]);
+    if (!patient || !doctor) {
+      return void fail('INVALID', 'This call cannot be placed.');
+    }
+    if (!doctor.isVerified) {
+      return void fail('UNVERIFIED', 'This doctor is still being verified.');
+    }
+    if (this.busyDoctors.has(doctorUserId)) {
+      return void fail(
+        'BUSY',
+        'Doctor is currently in another consultation.',
+      );
+    }
+    if (!this.userToSocket.has(doctorUserId)) {
+      return void fail('OFFLINE', 'Doctor is currently offline.');
     }
 
-    if (doctorSocketId) {
-       // Ring the doctor
-       this.server.to(payload.doctorId).emit('incoming-call', {
-         patientId: payload.patientId,
-         patientName: payload.patientName,
-         callerSocketId: client.id,
-         roomId: payload.roomId
-       });
-       console.log(`Sending incoming call to Doctor ${payload.doctorId} (custom room: ${payload.roomId || 'none'})`);
-     } else {
-        // Doctor is offline
-        client.emit('call-failed', { reason: 'OFFLINE', message: 'Doctor is currently offline.' });
-     }
+    const roomId =
+      payload.roomId && (await this.mayJoin(caller.id, payload.roomId))
+        ? payload.roomId
+        : undefined;
+    this.pendingCalls.set(client.id, {
+      doctorUserId,
+      patientUserId: caller.id,
+      roomId,
+    });
+    this.server.to(doctorUserId).emit('incoming-call', {
+      patientId: caller.id,
+      patientName: `${patient.firstName} ${patient.lastName}`.trim(),
+      callerSocketId: client.id,
+      roomId,
+    });
   }
 
   @SubscribeMessage('cancel-call')
   @UseGuards(WsJwtGuard)
-  handleCancelCall(
-    @MessageBody() payload: { doctorId: string },
-    @ConnectedSocket() client: Socket,
-  ) {
-    const doctorSocketId = this.userToSocket.get(payload.doctorId);
-    if (doctorSocketId) {
-      this.server.to(payload.doctorId).emit('call-cancelled', { callerSocketId: client.id });
-      console.log(`Call cancelled by caller. Notified Doctor ${payload.doctorId}`);
-    }
+  handleCancelCall(@ConnectedSocket() client: Socket) {
+    const call = this.pendingCalls.get(client.id);
+    if (!call) return;
+    this.pendingCalls.delete(client.id);
+    this.server
+      .to(call.doctorUserId)
+      .emit('call-cancelled', { callerSocketId: client.id });
+  }
+
+  /** The waiting call, if it was placed to this doctor. */
+  private takeCall(client: Socket, callerSocketId: unknown) {
+    const key = String(callerSocketId ?? '');
+    const call = this.pendingCalls.get(key);
+    if (call?.doctorUserId !== this.userOf(client).id) return undefined;
+    this.pendingCalls.delete(key);
+    return call;
   }
 
   @SubscribeMessage('accept-call')
   @UseGuards(WsJwtGuard)
   async handleAcceptCall(
-    @MessageBody() payload: { callerSocketId: string; roomId?: string },
+    @MessageBody() payload: { callerSocketId: string },
     @ConnectedSocket() client: Socket,
   ) {
-     const roomId = payload.roomId || `room_${Math.random().toString(36).substr(2, 9)}`;
-     
-     // Automated Monitoring Assignment
-     const doctorId = this.socketToUser.get(client.id);
-     const patientId = this.socketToUser.get(payload.callerSocketId);
-     
-     let patientName = 'Patient';
-     let doctorName = 'Doctor';
+    const call = this.takeCall(client, payload?.callerSocketId);
+    if (!call) return;
+    const { doctorUserId, patientUserId } = call;
+    const roomId = call.roomId ?? randomUUID();
 
-     if (doctorId && patientId) {
-        console.log(`Auto-assigning Patient ${patientId} to Doctor ${doctorId}`);
-        this.busyDoctors.add(doctorId);
-        this.server.emit('doctor-busy', doctorId);
+    this.roomMembers.set(roomId, new Set([doctorUserId, patientUserId]));
+    this.roomDoctorMap.set(roomId, doctorUserId);
+    this.busyDoctors.add(doctorUserId);
+    this.server.emit('doctor-busy', doctorUserId);
 
-        await this.monitoringService.createAssignment(patientId, doctorId).catch(err => {
-          console.error('Failed to auto-assign for monitoring:', err);
-        });
+    let patientName = 'Patient';
+    let doctorName = 'Doctor';
+    try {
+      await this.monitoringService.createAssignment(patientUserId, doctorUserId);
+      const [patient, doctor] = await Promise.all([
+        this.prisma.patientProfile.findUniqueOrThrow({
+          where: { userId: patientUserId },
+        }),
+        this.prisma.doctorProfile.findUniqueOrThrow({
+          where: { userId: doctorUserId },
+        }),
+      ]);
+      patientName = `${patient.firstName} ${patient.lastName}`.trim();
+      doctorName = `${doctor.firstName} ${doctor.lastName}`.trim();
+      await this.linkConsultation(patient.id, doctor.id, roomId);
+    } catch (err) {
+      this.logger.error('Could not link the call to a consultation', err);
+    }
 
-        // Upsert consultation in DB so that notes/prescriptions can be linked
-        try {
-          const patientProfile = await this.prisma.patientProfile.findUnique({ where: { userId: patientId } });
-          const doctorProfile = await this.prisma.doctorProfile.findUnique({ where: { userId: doctorId } });
-          if (patientProfile && doctorProfile) {
-            patientName = `${patientProfile.firstName} ${patientProfile.lastName}`.trim();
-            doctorName = `${doctorProfile.firstName} ${doctorProfile.lastName}`.trim();
+    const details = {
+      roomId,
+      doctorId: doctorUserId,
+      doctorName,
+      patientId: patientUserId,
+      patientName,
+    };
+    this.server.to(payload.callerSocketId).emit('call-accepted', details);
+    client.emit('call-accepted', details);
+  }
 
-            // Find if there is an existing accepted/pending consultation for these two in the last 2 hours
-            const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-            let consultation = await this.prisma.consultation.findFirst({
-              where: {
-                patientId: patientProfile.id,
-                doctorId: doctorProfile.id,
-                createdAt: { gte: twoHoursAgo }
-              }
-            });
-
-            if (consultation) {
-              // Update the videoRoomId on the existing consultation
-              await this.prisma.consultation.update({
-                where: { id: consultation.id },
-                data: { videoRoomId: roomId }
-              });
-              console.log(`Updated existing consultation ${consultation.id} with videoRoomId ${roomId}`);
-            } else {
-              // Create a new consultation record
-              consultation = await this.prisma.consultation.create({
-                data: {
-                  patientId: patientProfile.id,
-                  doctorId: doctorProfile.id,
-                  status: 'ACCEPTED',
-                  scheduledFor: new Date(),
-                  videoRoomId: roomId
-                }
-              });
-              console.log(`Created new consultation ${consultation.id} in DB with videoRoomId ${roomId}`);
-            }
-          }
-        } catch (dbErr) {
-          console.error('Failed to create/link consultation in DB:', dbErr);
-        }
-     }
-     if (doctorId) {
-      this.roomDoctorMap.set(roomId, doctorId);
-     }
-
-     // Tell the patient to join the new room
-     this.server.to(payload.callerSocketId).emit('call-accepted', { roomId, doctorId, doctorName, patientId, patientName });
-     // Tell the doctor to join the new room
-     client.emit('call-accepted', { roomId, doctorId, doctorName, patientId, patientName });
-     
-     console.log(`Call accepted. Using room ${roomId}`);
+  /** Notes and prescriptions need a consultation that holds the room id. */
+  private async linkConsultation(
+    patientId: string,
+    doctorId: string,
+    roomId: string,
+  ) {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const existing =
+      (await this.prisma.consultation.findFirst({
+        where: {
+          patientId,
+          doctorId,
+          OR: [{ id: roomId }, { videoRoomId: roomId }],
+        },
+      })) ??
+      (await this.prisma.consultation.findFirst({
+        where: {
+          patientId,
+          doctorId,
+          createdAt: { gte: twoHoursAgo },
+          status: { notIn: ['CANCELLED', 'REJECTED', 'COMPLETED'] },
+        },
+      }));
+    if (!existing) {
+      await this.prisma.consultation.create({
+        data: {
+          patientId,
+          doctorId,
+          status: 'ACCEPTED',
+          scheduledFor: new Date(),
+          videoRoomId: roomId,
+        },
+      });
+    } else if (existing.id !== roomId && existing.videoRoomId !== roomId) {
+      await this.prisma.consultation.update({
+        where: { id: existing.id },
+        data: { videoRoomId: roomId },
+      });
+    }
   }
 
   @SubscribeMessage('end-call')
@@ -256,36 +284,28 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
     @MessageBody() payload: { roomId?: string },
     @ConnectedSocket() client: Socket,
   ) {
-    const userId = this.socketToUser.get(client.id);
-    if (payload?.roomId) {
-      const doctorIdForRoom = this.roomDoctorMap.get(payload.roomId);
-      if (doctorIdForRoom) {
-        this.busyDoctors.delete(doctorIdForRoom);
-        this.server.emit('doctor-available', doctorIdForRoom);
-        this.roomDoctorMap.delete(payload.roomId);
-        console.log(`Room ${payload.roomId} ended. Doctor ${doctorIdForRoom} is now available`);
-        
-        try {
-          await this.prisma.consultation.updateMany({
-            where: { videoRoomId: payload.roomId, status: { notIn: ['CANCELLED', 'COMPLETED'] } },
-            data: { status: 'COMPLETED' },
-          });
-          this.broadcast('consultation-updated', {
-            type: 'CONSULTATION',
-            reason: 'completed',
-            updatedAt: new Date().toISOString(),
-          });
-        } catch (err) {
-          console.error('Failed to update consultation to COMPLETED:', err);
-        }
-        return;
-      }
-    }
-    if (userId) {
-      this.busyDoctors.delete(userId);
-      this.server.emit('doctor-available', userId);
-      console.log(`User ${userId} ended call and is now available`);
-    }
+    const roomId = payload?.roomId;
+    if (!roomId || this.connectedUsers.get(client.id) !== roomId) return;
+
+    const doctorUserId = this.roomDoctorMap.get(roomId);
+    if (!doctorUserId) return;
+    this.busyDoctors.delete(doctorUserId);
+    this.roomDoctorMap.delete(roomId);
+    this.roomMembers.delete(roomId);
+    this.server.emit('doctor-available', doctorUserId);
+
+    await this.prisma.consultation.updateMany({
+      where: {
+        videoRoomId: roomId,
+        status: { notIn: ['CANCELLED', 'COMPLETED'] },
+      },
+      data: { status: 'COMPLETED' },
+    });
+    this.broadcast('consultation-updated', {
+      type: 'CONSULTATION',
+      reason: 'completed',
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   @SubscribeMessage('reject-call')
@@ -294,48 +314,71 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
     @MessageBody() payload: { callerSocketId: string },
     @ConnectedSocket() client: Socket,
   ) {
-     this.server.to(payload.callerSocketId).emit('call-rejected');
+    if (this.takeCall(client, payload?.callerSocketId)) {
+      this.server.to(payload.callerSocketId).emit('call-rejected');
+    }
+  }
+
+  private async mayJoin(userId: string, roomId: string) {
+    if (this.roomMembers.get(roomId)?.has(userId)) return true;
+    return Boolean(await this.access.findOwnConsultation(userId, roomId));
   }
 
   @SubscribeMessage('join-room')
   @UseGuards(WsJwtGuard)
-  handleJoinRoom(
+  async handleJoinRoom(
     @MessageBody() roomId: string,
     @ConnectedSocket() client: Socket,
   ) {
-    client.join(roomId);
+    if (
+      typeof roomId !== 'string' ||
+      !(await this.mayJoin(this.userOf(client).id, roomId))
+    ) {
+      client.emit('call-failed', {
+        reason: 'FORBIDDEN',
+        message: 'You are not part of this consultation.',
+      });
+      return;
+    }
+    await client.join(roomId);
     this.connectedUsers.set(client.id, roomId);
-    // Notify other users in the room
     client.to(roomId).emit('user-connected', client.id);
-    console.log(`Socket ${client.id} joined room ${roomId}`);
+  }
+
+  /** Passes connection details on, only inside the room the sender joined. */
+  private relay(client: Socket, roomId: string, event: string, data: object) {
+    if (roomId && this.connectedUsers.get(client.id) === roomId) {
+      client.to(roomId).emit(event, { userId: client.id, ...data });
+    }
   }
 
   @SubscribeMessage('offer')
   @UseGuards(WsJwtGuard)
   handleOffer(
-    @MessageBody() payload: { offer: any; roomId: string },
+    @MessageBody() payload: { offer: unknown; roomId: string },
     @ConnectedSocket() client: Socket,
   ) {
-    // Send the offer to everyone in the room except the sender
-    client.to(payload.roomId).emit('offer', { userId: client.id, offer: payload.offer });
+    this.relay(client, payload?.roomId, 'offer', { offer: payload?.offer });
   }
 
   @SubscribeMessage('answer')
   @UseGuards(WsJwtGuard)
   handleAnswer(
-    @MessageBody() payload: { answer: any; roomId: string },
+    @MessageBody() payload: { answer: unknown; roomId: string },
     @ConnectedSocket() client: Socket,
   ) {
-    client.to(payload.roomId).emit('answer', { userId: client.id, answer: payload.answer });
+    this.relay(client, payload?.roomId, 'answer', { answer: payload?.answer });
   }
 
   @SubscribeMessage('ice-candidate')
   @UseGuards(WsJwtGuard)
   handleIceCandidate(
-    @MessageBody() payload: { candidate: any; roomId: string },
+    @MessageBody() payload: { candidate: unknown; roomId: string },
     @ConnectedSocket() client: Socket,
   ) {
-    client.to(payload.roomId).emit('ice-candidate', { userId: client.id, candidate: payload.candidate });
+    this.relay(client, payload?.roomId, 'ice-candidate', {
+      candidate: payload?.candidate,
+    });
   }
 
   notifyDoctorOfMetricUpdate(doctorUserId: string, data: { patientName: string; type: string }) {
@@ -347,18 +390,6 @@ export class TelemedicineGateway implements OnGatewayConnection, OnGatewayDiscon
       } else {
         console.warn(`Cannot emit metric update to doctor ${doctorUserId} because server is undefined.`);
       }
-    }
-  }
-
-  broadcastToDoctors(event: string, data: any) {
-    // In a real app, we'd use a 'doctors' room.
-    // For now, we'll emit to everyone and let the frontend filter, 
-    // OR just emit to the entire server if we know only doctors are listening to this event.
-    if (this.server) {
-      this.server.emit(event, data);
-      console.log(`Broadcasted ${event} to all users (Demo Mode)`);
-    } else {
-      console.warn(`Cannot broadcast event ${event} to doctors because server is undefined.`);
     }
   }
 

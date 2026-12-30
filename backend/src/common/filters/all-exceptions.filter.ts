@@ -26,19 +26,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const message = 
       exception instanceof HttpException 
         ? exception.getResponse() 
-        : (exception as any)?.message || 'Internal server error';
+        : 'Something went wrong on our side. Please try again.';
+
+    const text = typeof message === 'object' ? (message as any).message : message;
 
     const responseBody = {
       statusCode: httpStatus,
       timestamp: new Date().toISOString(),
       path: httpAdapter.getRequestUrl(ctx.getRequest()),
-      message: typeof message === 'object' ? (message as any).message : message,
+      message: Array.isArray(text) ? text.join(' ') : text,
     };
 
-    this.logger.error(
-      `Http Status: ${httpStatus} Error: ${JSON.stringify(responseBody)}`,
-      (exception as any).stack,
-    );
+    // The full error stays in the server log; visitors get a general message.
+    if (httpStatus >= 500) {
+      this.logger.error(`${httpStatus}`, (exception as Error)?.stack);
+    }
 
     httpAdapter.reply(ctx.getResponse(), responseBody, httpStatus);
   }

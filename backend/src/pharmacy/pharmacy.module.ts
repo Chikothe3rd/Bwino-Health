@@ -14,10 +14,12 @@ import { PatientIntelligenceController } from './patient-intelligence.controller
 import { AnalyticsService } from './analytics.service';
 import { AnalyticsController } from './analytics.controller';
 
+import { MedicineImagesController } from './medicine-images.controller';
+
 @Module({
   imports: [PrismaModule, TelemedicineModule, NotificationsModule],
   providers: [PharmacyService, ReceiptService, PharmacyIntelligenceCron, PatientIntelligenceService, PatientIntelligenceCron, AnalyticsService],
-  controllers: [PharmacyController, PharmacySyncController, PatientIntelligenceController, AnalyticsController],
+  controllers: [MedicineImagesController, PharmacyController, PharmacySyncController, PatientIntelligenceController, AnalyticsController],
   exports: [PharmacyService, ReceiptService, PatientIntelligenceService, AnalyticsService]
 })
 export class PharmacyModule {}

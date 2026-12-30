@@ -8,14 +8,16 @@ import { motion, Variants } from 'framer-motion';
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState(import.meta.env.VITE_ADMIN_EMAIL || '');
-  const [password, setPassword] = useState(import.meta.env.VITE_ADMIN_PASSWORD || '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   // Password reset states
   const [isResetMode, setIsResetMode] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+  const [pin, setPin] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -41,29 +43,36 @@ export default function Login() {
     setError('');
     setSuccessMsg('');
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (codeSent && newPassword.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (codeSent && newPassword !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/admin-reset-password`, {
+      const res = await fetch(`${API_BASE_URL}/auth/${codeSent ? 'reset-password' : 'forgot-password'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, newPassword }),
+        body: JSON.stringify(codeSent ? { email, pin, newPassword } : { email }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.message || 'Password reset failed.');
       }
-      setSuccessMsg('Admin password reset successfully! You can now sign in.');
+      if (!codeSent) {
+        setCodeSent(true);
+        setSuccessMsg('If this account exists, a 6-digit code is on its way by email.');
+        return;
+      }
+      setSuccessMsg('Password changed. You can now sign in.');
       setIsResetMode(false);
+      setCodeSent(false);
+      setPin('');
       setPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -207,8 +216,8 @@ export default function Login() {
             </motion.div>
 
             <motion.div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: 16 }} variants={itemVariants}>
-              <button type="button" onClick={() => { setIsResetMode(true); setError(''); setSuccessMsg(''); }} style={{ fontSize: 12, color: 'var(--text-accent)', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}>
-                Reset Admin Password?
+              <button type="button" onClick={() => { setIsResetMode(true); setCodeSent(false); setError(''); setSuccessMsg(''); }} style={{ fontSize: 12, color: 'var(--text-accent)', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}>
+                Forgot password?
               </button>
             </motion.div>
 
@@ -245,52 +254,71 @@ export default function Login() {
               </div>
             </motion.div>
 
-            <motion.div className="input-group" variants={itemVariants}>
-              <label htmlFor="new-password">New Password (min 6 chars)</label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{
-                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                }} />
-                <input
-                  id="new-password"
-                  className="input"
-                  type="password"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  required
-                  style={{ paddingLeft: 38 }}
-                />
-              </div>
-            </motion.div>
+            {codeSent && (
+              <>
+                <motion.div className="input-group" variants={itemVariants} initial="hidden" animate="visible">
+                  <label htmlFor="reset-code">6-digit Code from the Email</label>
+                  <input
+                    id="reset-code"
+                    className="input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={pin}
+                    onChange={e => setPin(e.target.value.trim())}
+                    required
+                  />
+                </motion.div>
 
-            <motion.div className="input-group" variants={itemVariants}>
-              <label htmlFor="confirm-password">Confirm New Password</label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{
-                  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                }} />
-                <input
-                  id="confirm-password"
-                  className="input"
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
-                  required
-                  style={{ paddingLeft: 38 }}
-                />
-              </div>
-            </motion.div>
+                <motion.div className="input-group" variants={itemVariants} initial="hidden" animate="visible">
+                  <label htmlFor="new-password">New Password (min 8 characters)</label>
+                  <div style={{ position: 'relative' }}>
+                    <Lock size={16} style={{
+                      position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                      color: 'var(--text-muted)',
+                    }} />
+                    <input
+                      id="new-password"
+                      className="input"
+                      type="password"
+                      placeholder="Enter new password"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      required
+                      style={{ paddingLeft: 38 }}
+                    />
+                  </div>
+                </motion.div>
+
+                <motion.div className="input-group" variants={itemVariants} initial="hidden" animate="visible">
+                  <label htmlFor="confirm-password">Confirm New Password</label>
+                  <div style={{ position: 'relative' }}>
+                    <Lock size={16} style={{
+                      position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                      color: 'var(--text-muted)',
+                    }} />
+                    <input
+                      id="confirm-password"
+                      className="input"
+                      type="password"
+                      placeholder="Confirm new password"
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      required
+                      style={{ paddingLeft: 38 }}
+                    />
+                  </div>
+                </motion.div>
+              </>
+            )}
 
             <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
               <motion.button className="btn btn-outline" type="button" onClick={() => setIsResetMode(false)} style={{ flex: 1 }} variants={itemVariants}>
                 Cancel
               </motion.button>
               <motion.button className="btn btn-primary" type="submit" disabled={loading} style={{ flex: 2 }} variants={itemVariants}>
-                {loading ? 'Resetting...' : 'Reset Password'}
+                {loading ? 'Please wait...' : codeSent ? 'Change Password' : 'Email Me a Code'}
               </motion.button>
             </div>
           </form>

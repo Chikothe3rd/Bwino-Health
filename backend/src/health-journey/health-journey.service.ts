@@ -40,9 +40,9 @@ export class HealthJourneyService {
     });
   }
 
-  async advanceMilestone(userJourneyId: string) {
-    const userJourney = await this.prisma.userJourney.findUnique({
-      where: { id: userJourneyId },
+  async advanceMilestone(userId: string, userJourneyId: string) {
+    const userJourney = await this.prisma.userJourney.findFirst({
+      where: { id: userJourneyId, userId },
       include: { journey: { include: { milestones: true } } },
     });
 

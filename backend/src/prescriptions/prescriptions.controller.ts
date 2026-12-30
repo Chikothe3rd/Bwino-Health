@@ -1,71 +1,77 @@
-import { Controller, Post, Get, Body, UseGuards, Request, Param } from '@nestjs/common';
-import { PrescriptionsService } from './prescriptions.service';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { AccessService } from '../access/access.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreatePrescriptionDto } from './dto/create-prescription.dto';
+import { PrescriptionsService } from './prescriptions.service';
 
 @Controller('prescriptions')
+@UseGuards(JwtAuthGuard)
 export class PrescriptionsController {
-  constructor(private readonly prescriptionsService: PrescriptionsService) {}
+  constructor(
+    private readonly prescriptions: PrescriptionsService,
+    private readonly access: AccessService,
+  ) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post()
-  async create(
-    @Body()
-    body: {
-      consultationId?: string;
-      patientUserId?: string;
-      medications: any[];
-      instructions?: string;
-      pharmacyId?: string;
-    },
-  ) {
-    return this.prescriptionsService.create(
-      body.consultationId,
-      body.medications,
-      body.instructions,
-      body.pharmacyId,
-      body.patientUserId,
+  async create(@Request() req, @Body() dto: CreatePrescriptionDto) {
+    let consultationId: string | undefined;
+    if (dto.consultationId) {
+      const consultation = await this.access.requireDoctorConsultation(
+        req.user.id,
+        dto.consultationId,
+      );
+      consultationId = consultation.id;
+    } else {
+      const doctor = await this.access.requireVerifiedDoctor(req.user.id);
+      const patient = await this.access.requirePatientAccess(req.user.id, {
+        userId: dto.patientUserId ?? '',
+      });
+      // Seeing your own record is fine; prescribing to yourself is not.
+      if (patient.userId === doctor.userId) {
+        throw new ForbiddenException('You cannot prescribe to yourself.');
+      }
+    }
+    return this.prescriptions.create(
+      consultationId,
+      dto.medications,
+      dto.instructions,
+      dto.pharmacyId,
+      dto.patientUserId,
+      req.user.id,
     );
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('patient')
-  async getMyPrescriptions(@Request() req) {
-    // Assuming patient ID is in req.user.patientProfileId or similar
-    // For now, use user ID and find patient profile
-    const user = await this.prescriptionsService['prisma'].user.findUnique({
-        where: { id: req.user.id || req.user.sub },
-        include: { patientProfile: true }
-    });
-    if (!user?.patientProfile) throw new Error('Patient profile not found');
-    return this.prescriptionsService.getByPatient(user.patientProfile.id);
+  async getMine(@Request() req) {
+    const patient = await this.access.requirePatient(req.user.id);
+    return this.prescriptions.getByPatient(patient.id);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('consultation/:id')
-  async getByConsultation(@Param('id') id: string) {
-    return this.prescriptionsService.getByConsultation(id);
+  async getByConsultation(@Request() req, @Param('id') id: string) {
+    const consultation = await this.access.requireOwnConsultation(req.user.id, id);
+    return this.prescriptions.getByConsultation(consultation.id);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('pharmacy')
-  async getPharmacyPrescriptions(@Request() req) {
-    const user = await this.prescriptionsService['prisma'].user.findUnique({
-        where: { id: req.user.id || req.user.sub },
-        include: { pharmacyProfile: true }
-    });
-    if (!user?.pharmacyProfile) throw new Error('Pharmacy profile not found');
-    return this.prescriptionsService.getByPharmacy(user.pharmacyProfile.id);
+  async getForPharmacy(@Request() req) {
+    const pharmacy = await this.access.requirePharmacy(req.user.id);
+    return this.prescriptions.getByPharmacy(pharmacy.id);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('patient-history/:patientId')
-  async getPatientPrescriptions(@Param('patientId') patientId: string) {
-    return this.prescriptionsService.getByPatient(patientId);
+  async getHistory(@Request() req, @Param('patientId') patientId: string) {
+    await this.access.requirePatientAccess(req.user.id, { id: patientId });
+    return this.prescriptions.getByPatient(patientId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post(':id/dispense')
-  async dispensePrescription(@Param('id') id: string) {
-    return this.prescriptionsService.dispensePrescription(id);
+  async dispense(@Request() req, @Param('id') id: string) {
+    const pharmacy = await this.access.requirePharmacy(req.user.id);
+    return this.prescriptions.dispensePrescription(id, pharmacy.id);
   }
 }

@@ -1,4 +1,13 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { TelemedicineGateway } from '../telemedicine/telemedicine.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -37,19 +46,50 @@ export class SchedulingService {
     });
   }
 
-  async bookSlot(slotId: string, consultationId: string) {
-    const slot = await (this.prisma as any).availabilitySlot.update({
+  async bookSlot(slotId: string, patientId: string, patientNotes?: string) {
+    const slot = await this.prisma.availabilitySlot.findUnique({
       where: { id: slotId },
-      data: {
-        isBooked: true,
-        consultationId,
-      },
+      include: { doctor: { select: { isVerified: true } } },
+    });
+    if (!slot) throw new NotFoundException('Slot not found.');
+    this.requireVerified(slot.doctor);
+
+    const booked = await this.prisma.$transaction(async (tx) => {
+      // Only one of two patients booking at the same moment can win this.
+      const claimed = await tx.availabilitySlot.updateMany({
+        where: { id: slotId, isBooked: false },
+        data: { isBooked: true },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictException('This time slot has just been booked.');
+      }
+      const consultation = await tx.consultation.create({
+        data: {
+          patientId,
+          doctorId: slot.doctorId,
+          status: 'SCHEDULED',
+          scheduledFor: slot.startTime,
+          patientNotes,
+          availabilitySlotId: slotId,
+        },
+      });
+      return tx.availabilitySlot.update({
+        where: { id: slotId },
+        data: { consultationId: consultation.id },
+      });
     });
 
-    // Emit consultation-updated so both dashboards refresh
-    this.emitConsultationUpdate(consultationId, 'slot-booked');
+    // Both dashboards refresh on this
+    this.emitConsultationUpdate(booked.consultationId!, 'slot-booked');
+    return booked;
+  }
 
-    return slot;
+  private requireVerified(doctor: { isVerified: boolean }) {
+    if (!doctor.isVerified) {
+      throw new BadRequestException(
+        'This doctor is still being verified and cannot take bookings yet.',
+      );
+    }
   }
 
   async getDoctorSlots(doctorId: string) {
@@ -87,6 +127,9 @@ export class SchedulingService {
       }
     }
 
+    if (!doctorProfile) throw new NotFoundException('Doctor not found.');
+    this.requireVerified(doctorProfile);
+
     const consultation = await (this.prisma as any).consultation.create({
       data: {
         patientId,
@@ -94,7 +137,7 @@ export class SchedulingService {
         status: 'SCHEDULED',
         scheduledFor,
         patientNotes,
-        videoRoomId: Math.random().toString(36).substring(2, 10) // generate simple room id
+        videoRoomId: randomUUID(), // Hard to guess: it is the key to the video room
       },
       include: {
         patient: { include: { user: true } },
@@ -160,7 +203,7 @@ export class SchedulingService {
     return consultation;
   }
 
-  async cancelAppointment(id: string, reason?: string) {
+  async cancelAppointment(id: string, userId: string, reason?: string) {
     // Optionally log the reason if there was a field, but we only have status
     const consultation = await (this.prisma as any).consultation.update({
       where: { id },
@@ -179,13 +222,10 @@ export class SchedulingService {
       });
     }
 
-    const cancelledByUserId = reason?.includes('Doctor') ? consultation.doctor?.userId : consultation.patient?.userId;
-    if (cancelledByUserId) {
-      await this.audit.log(cancelledByUserId, 'CONSULTATION_CANCELLED', 'Consultation', id, { reason });
-    }
+    await this.audit.log(userId, 'CONSULTATION_CANCELLED', 'Consultation', id, { reason });
 
     // Notify both parties
-    const cancelledBy = reason?.includes('Doctor') ? 'doctor' : 'patient';
+    const cancelledBy = consultation.doctor?.userId === userId ? 'doctor' : 'patient';
     if (cancelledBy === 'doctor' && consultation.patient?.user?.id) {
       await this.notifications.send(
         consultation.patient.user.id,
@@ -209,10 +249,11 @@ export class SchedulingService {
     return consultation;
   }
 
-  async rescheduleAppointment(id: string, scheduledFor: Date, slotId?: string) {
+  async rescheduleAppointment(id: string, userId: string, scheduledFor: Date, slotId?: string) {
     const data: any = { status: 'SCHEDULED', scheduledFor };
     if (slotId) {
-       data.availabilitySlotId = slotId;
+      await this.moveToSlot(id, slotId);
+      data.availabilitySlotId = slotId;
     }
     const consultation = await (this.prisma as any).consultation.update({
       where: { id },
@@ -223,10 +264,7 @@ export class SchedulingService {
       }
     });
 
-    const reschedulerUserId = consultation.doctor?.userId || consultation.patient?.userId;
-    if (reschedulerUserId) {
-      await this.audit.log(reschedulerUserId, 'CONSULTATION_RESCHEDULED', 'Consultation', id, { scheduledFor });
-    }
+    await this.audit.log(userId, 'CONSULTATION_RESCHEDULED', 'Consultation', id, { scheduledFor });
 
     // Notify both parties about reschedule
     if (consultation.patient?.user?.id) {
@@ -247,6 +285,29 @@ export class SchedulingService {
     return consultation;
   }
 
+  /** Takes a free slot of the same doctor and releases the old one. */
+  private async moveToSlot(consultationId: string, slotId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.consultation.findUniqueOrThrow({
+        where: { id: consultationId },
+      });
+      if (current.availabilitySlotId === slotId) return;
+      if (current.availabilitySlotId) {
+        await tx.availabilitySlot.update({
+          where: { id: current.availabilitySlotId },
+          data: { isBooked: false, consultationId: null },
+        });
+      }
+      const claimed = await tx.availabilitySlot.updateMany({
+        where: { id: slotId, doctorId: current.doctorId, isBooked: false },
+        data: { isBooked: true, consultationId },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictException('This time slot is not available.');
+      }
+    });
+  }
+
   private emitConsultationUpdate(consultationId: string, reason: string) {
     this.realtime.broadcast('consultation-updated', {
       type: 'CONSULTATION',
@@ -258,9 +319,9 @@ export class SchedulingService {
 
   async deleteSlot(doctorId: string, slotId: string) {
     const slot = await (this.prisma as any).availabilitySlot.findUnique({ where: { id: slotId } });
-    if (!slot) throw new Error('Slot not found');
-    if (slot.doctorId !== doctorId) throw new Error('You do not own this slot');
-    if (slot.isBooked) throw new Error('Cannot delete a booked slot');
+    if (!slot) throw new NotFoundException('Slot not found');
+    if (slot.doctorId !== doctorId) throw new ForbiddenException('You do not own this slot');
+    if (slot.isBooked) throw new ConflictException('Cannot delete a booked slot');
     return (this.prisma as any).availabilitySlot.delete({ where: { id: slotId } });
   }
 }

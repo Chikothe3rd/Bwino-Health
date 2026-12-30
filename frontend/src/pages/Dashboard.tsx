@@ -151,7 +151,7 @@ const SideCard: React.FC<SideCardProps> = ({ title, children }) => (
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { showToast } = useNotifications();
   const isDoctor = user?.role === 'DOCTOR';
 

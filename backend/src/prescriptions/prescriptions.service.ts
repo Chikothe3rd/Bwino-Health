@@ -25,6 +25,7 @@ export class PrescriptionsService {
     instructions?: string,
     pharmacyId?: string,
     patientUserId?: string,
+    issuerUserId?: string,
   ) {
     if (consultationId) {
       // ── Standard consultation-linked prescription ──
@@ -97,6 +98,13 @@ export class PrescriptionsService {
         },
         include: { pharmacy: true },
       });
+      if (issuerUserId) {
+        await this.audit.log(issuerUserId, 'PRESCRIPTION_ISSUED', 'Prescription', prescription.id, {
+          medications,
+          instructions,
+          patientId: patientProfile.id,
+        });
+      }
 
       await this.notifications.send(
         patientProfile.user.id,
@@ -151,7 +159,15 @@ export class PrescriptionsService {
     });
   }
 
-  async dispensePrescription(id: string) {
+  async dispensePrescription(id: string, forPharmacyId: string) {
+    // Claimed in one step, so it can't be dispensed twice or by another store.
+    const claimed = await this.prisma.prescription.updateMany({
+      where: { id, pharmacyId: forPharmacyId, status: 'PENDING' },
+      data: { status: 'DISPENSED' },
+    });
+    if (claimed.count !== 1) {
+      throw new NotFoundException('No pending prescription found for your pharmacy.');
+    }
     const prescription = await (this.prisma as any).prescription.findUnique({
       where: { id },
       include: {

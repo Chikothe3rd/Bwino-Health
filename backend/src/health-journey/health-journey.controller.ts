@@ -23,7 +23,7 @@ export class HealthJourneyController {
   }
 
   @Post('advance/:id')
-  advance(@Param('id') id: string) {
-    return this.healthJourneyService.advanceMilestone(id);
+  advance(@Request() req, @Param('id') id: string) {
+    return this.healthJourneyService.advanceMilestone(req.user.id, id);
   }
 }
